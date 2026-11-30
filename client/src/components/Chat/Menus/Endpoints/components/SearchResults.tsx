@@ -75,7 +75,11 @@ function prepareSearchResults(
           ) {
             modelName = endpoint.assistantNames[model.name];
           }
-          return modelName.toLowerCase().includes(lowerQuery);
+          const label = endpoint.modelNames?.[model.name];
+          return (
+            modelName.toLowerCase().includes(lowerQuery) ||
+            (label != null && label.toLowerCase().includes(lowerQuery))
+          );
         });
 
     if (!filteredModels.length && !showMarketplace) {

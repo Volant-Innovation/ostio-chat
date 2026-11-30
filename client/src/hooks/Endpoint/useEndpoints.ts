@@ -20,6 +20,7 @@ import type { AgentCatalogQueryResult } from '~/data-provider/Agents/queries';
 import type { ProviderIconResolution } from './useProviderIcon';
 import type { Endpoint } from '~/common';
 import { useModelCatalog, useGetEndpointsQuery, useListAssistantsQuery } from '~/data-provider';
+import { isOstioEndpoint, useOstioModelNames } from '~/ostio/modelNames';
 import { useHasAccess, useShowMarketplace } from '~/hooks';
 import { resolveProviderIcon } from './useProviderIcon';
 import { mapEndpoints } from '~/utils';
@@ -77,6 +78,7 @@ export const useEndpoints = ({
   startupConfig: TStartupConfig | undefined;
 }) => {
   const modelsQuery = useModelCatalog();
+  const ostioModelNames = useOstioModelNames();
   const assistantsQuery = useListAssistantsQuery(EModelEndpoint.assistants, undefined, {
     enabled: false,
   });
@@ -248,6 +250,9 @@ export const useEndpoints = ({
           name: model,
           isGlobal: false,
         }));
+        if (isOstioEndpoint(ep)) {
+          result.modelNames = ostioModelNames;
+        }
       }
 
       acc.push(result);
@@ -264,6 +269,7 @@ export const useEndpoints = ({
     filteredEndpoints,
     modelsQuery.data,
     modelsQuery.endpointQueries,
+    ostioModelNames,
     showAgentMarketplace,
   ]);
 
