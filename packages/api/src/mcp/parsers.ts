@@ -111,6 +111,28 @@ const RECOGNIZED_PROVIDERS = new Set([
   'bedrock',
 ]);
 
+/**
+ * A custom endpoint passes its own name as the provider, so it is never on the list above,
+ * and its MCP results (images included, as base64) go to the model as one text string.
+ * `MCP_RECOGNIZED_PROVIDERS` (comma separated, any case) names extra providers that take the
+ * recognized path: text for the model, images as artifacts. Read on each call, so a test or
+ * a restart with a new value needs no module reload.
+ */
+export function isRecognizedMCPProvider(provider: t.Provider | string | undefined): boolean {
+  const name = (provider ?? '').toLowerCase();
+  if (RECOGNIZED_PROVIDERS.has(name)) {
+    return true;
+  }
+  const extra = process.env.MCP_RECOGNIZED_PROVIDERS;
+  if (!extra || !name) {
+    return false;
+  }
+  return extra
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .includes(name);
+}
+
 const imageFormatters: Record<string, undefined | t.ImageFormatter> = {
   // google: (item) => ({
   //   type: 'image',
@@ -339,7 +361,7 @@ export function formatToolContent(
   },
 ): t.FormattedContentResult {
   const mcpApps = metadata?.mcpApps ?? resolveMCPAppsPolicy();
-  const isRecognizedProvider = RECOGNIZED_PROVIDERS.has(provider);
+  const isRecognizedProvider = isRecognizedMCPProvider(provider);
   // Truthiness, not != null: an empty resourceUri/serverName/toolName cannot address an app, and a
   // single predicate keeps this gate and the synthesis below from drifting apart.
   const hasSyntheticApp = !!(
