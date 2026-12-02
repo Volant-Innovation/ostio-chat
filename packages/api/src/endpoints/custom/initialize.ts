@@ -14,6 +14,11 @@ import type {
   AnthropicModelOptions,
   ProviderInitializeParams,
 } from '~/types';
+import {
+  anthropicBaseURL,
+  sendsClaudeThroughAnthropic,
+  toAnthropicModelOptions,
+} from './claudeClient';
 import { getLLMConfig as getAnthropicLLMConfig } from '~/endpoints/anthropic/llm';
 import { resolveModelTransportTimeouts } from '~/agents/config';
 import { extractDefaultParams } from '~/endpoints/openai/llm';
@@ -350,7 +355,20 @@ export async function initializeCustom(
   const modelOptions = effortCheck == null ? requestedOptions : await effortCheck;
 
   let options: InitializeResultBase;
-  if (endpointConfig.provider === EModelEndpoint.anthropic) {
+  if (sendsClaudeThroughAnthropic(endpoint, (modelOptions as { model?: string }).model)) {
+    /** A Claude model on a listed endpoint: the Anthropic client, so its requests carry
+     *  prompt-cache markers. Every other model of the endpoint keeps the OpenAI path. */
+    options = buildAnthropicCustomConfig({
+      apiKey,
+      baseURL: anthropicBaseURL(baseURL),
+      modelOptions: toAnthropicModelOptions(modelOptions as Record<string, unknown>),
+      inferenceParameters,
+      endpointConfig,
+      userProvidesURL,
+      allowedAddresses: appConfig?.endpoints?.allowedAddresses,
+    });
+    options.endpointTokenConfig = endpointTokenConfig;
+  } else if (endpointConfig.provider === EModelEndpoint.anthropic) {
     /** Native Anthropic `/v1/messages` client against the custom baseURL/apiKey.
      *  `useLegacyContent` is intentionally left unset (matches the built-in
      *  Anthropic endpoint, which uses native content formatting). */
