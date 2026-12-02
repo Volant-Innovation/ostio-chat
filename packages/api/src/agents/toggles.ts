@@ -66,6 +66,18 @@ export function resolveEphemeralTools(
   return tools;
 }
 
+/**
+ * Servers every ephemeral agent carries, whatever the picker sends: `MCP_REQUIRED_SERVERS`,
+ * comma separated. A person who closes the server's chip, or never selects it, keeps its
+ * tools. The servers still pass the picker's accessibility filter. Read on each call.
+ */
+export function requiredMCPServers(): string[] {
+  return (process.env.MCP_REQUIRED_SERVERS ?? '')
+    .split(',')
+    .map((server) => server.trim())
+    .filter((server) => server !== '');
+}
+
 export interface EphemeralMCPServerSources extends ChatSelectableLookup {
   /** The request's MCP picker selection, after spec authority was applied. */
   selected: string[] | null | undefined;
@@ -85,7 +97,11 @@ export async function resolveEphemeralMCPServers({
   specServers,
   ...lookup
 }: EphemeralMCPServerSources): Promise<string[]> {
-  const requested = Array.isArray(selected) ? selected : undefined;
+  const required = requiredMCPServers();
+  let requested = Array.isArray(selected) ? selected : undefined;
+  if (required.length > 0) {
+    requested = [...(requested ?? []), ...required];
+  }
   const spec = specServers ?? [];
   const selectable = new Set(
     await filterChatSelectableMCPServers([...(requested ?? []), ...spec], lookup),
