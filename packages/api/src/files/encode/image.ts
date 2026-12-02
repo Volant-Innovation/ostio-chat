@@ -61,9 +61,25 @@ interface ImageResult {
   >;
   image_urls: Array<
     | Agents.MessageContentImageUrl
+    | { type: ContentTypes.TEXT; text: string }
     | { type: ContentTypes.IMAGE_URL; inlineData: { mimeType: string; data: string } }
     | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
   >;
+}
+
+/**
+ * The words the model reads before an upload's file id. A tool that takes an uploaded image
+ * by id (for example a video tool) names the same words in its description.
+ */
+export const UPLOAD_FILE_ID_LABEL = 'Uploaded image, file_id:';
+
+/**
+ * `SHOW_UPLOAD_FILE_IDS=true`: in agents mode, each uploaded image is preceded by a text part
+ * that names its `file_id`, so the model can pass the upload to a tool. The model otherwise
+ * gets pixels only. The id grants nothing alone. Read on each call.
+ */
+export function showsUploadFileIds(): boolean {
+  return (process.env.SHOW_UPLOAD_FILE_IDS ?? '').trim().toLowerCase() === 'true';
 }
 
 const base64Only = new Set<string>([
@@ -240,6 +256,12 @@ export async function encodeAndFormatImages(
 
     const url = isURL ? imageContent : `data:${mediaType};base64,${imageContent}`;
     if (mode === VisionModes.agents) {
+      if (file.file_id && showsUploadFileIds()) {
+        result.image_urls.push({
+          type: ContentTypes.TEXT,
+          text: `${UPLOAD_FILE_ID_LABEL} ${file.file_id}`,
+        });
+      }
       result.image_urls.push({ type: ContentTypes.IMAGE_URL, image_url: { url, detail } });
     } else if (effectiveEndpoint === EModelEndpoint.google && mode === VisionModes.generative) {
       result.image_urls.push({
