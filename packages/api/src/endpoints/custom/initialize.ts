@@ -20,6 +20,7 @@ import { extractDefaultParams } from '~/endpoints/openai/llm';
 import { isUserProvided, checkUserKeyExpiry } from '~/utils';
 import { withSupportedEffort } from '~/endpoints/reasoning';
 import { getOpenAIConfig } from '~/endpoints/openai/config';
+import { fetchesTokenConfig } from './tokenConfigEndpoints';
 import { getScopedTokenConfigKey } from '~/endpoints/keys';
 import { resolveCustomEndpointParameters } from './config';
 import { getCustomEndpointConfig } from '~/app/config';
@@ -300,7 +301,8 @@ export async function initializeCustom(
   }
 
   if (
-    FetchTokenConfig[endpoint.toLowerCase() as keyof typeof FetchTokenConfig] &&
+    (FetchTokenConfig[endpoint.toLowerCase() as keyof typeof FetchTokenConfig] ||
+      fetchesTokenConfig(endpoint)) &&
     endpointConfig &&
     endpointConfig.models?.fetch &&
     !endpointTokenConfig
