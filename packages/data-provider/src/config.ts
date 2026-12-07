@@ -3918,6 +3918,8 @@ export type TMCPAppsPolicy = {
   operationLimits?: TMCPAppOperationLimits;
   /** Deployment-owned dedicated Sandbox Proxy URL published to authenticated clients. */
   sandboxUrl?: string;
+  /** Open each App view when its message shows, while a view slot is free (`MCP_APPS_OPEN_ON_LOAD`). */
+  openViewsOnLoad?: boolean;
 };
 
 /** Aggregate App-bearing message target; cannot exceed the safe storage ceiling. */

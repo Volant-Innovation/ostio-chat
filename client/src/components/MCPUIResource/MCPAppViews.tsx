@@ -104,7 +104,7 @@ const MCPAppView = React.memo(function MCPAppView({
   ordinal: number;
 }) {
   const localize = useLocalize();
-  const { reserveView, releaseView } = useMCPAppsHost();
+  const { policy, reserveView, releaseView } = useMCPAppsHost();
   const readOnly = useIsMessagesViewReadOnly();
   const unavailable = readOnly && !getInlineResourceHtml(app);
   const viewKey = useId();
@@ -143,6 +143,16 @@ const MCPAppView = React.memo(function MCPAppView({
     },
     [releaseView, viewKey],
   );
+  /**
+   * `openViewsOnLoad`: open the view on mount when a slot is free; otherwise the Open button
+   * stays. Mount only, so a view the person closes stays closed. Focus does not move.
+   */
+  useEffect(() => {
+    if (policy.openViewsOnLoad === true && !unavailable && reserveView(viewKey)) {
+      setOpened(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const open = () => {
     if (unavailable) return;
     const reserved = reserveView(viewKey);

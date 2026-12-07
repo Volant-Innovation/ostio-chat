@@ -109,6 +109,7 @@ afterEach(() => {
   delete process.env.RAG_API_URL;
   delete process.env.ADMIN_PANEL_URL;
   delete process.env.ENABLE_INSIGHTS;
+  delete process.env.MCP_APPS_OPEN_ON_LOAD;
   delete process.env.ANALYTICS_GTM_ID;
   delete process.env.CUSTOM_FOOTER;
   delete process.env.HELP_AND_FAQ_URL;
@@ -768,6 +769,20 @@ describe('GET /api/config', () => {
       process.env.ENABLE_INSIGHTS = 'true';
       response = await request(app).get('/api/config');
       expect(response.body.insightsEnabled).toBe(true);
+    });
+
+    it('should publish openViewsOnLoad only when MCP_APPS_OPEN_ON_LOAD is enabled', async () => {
+      mockGetAppConfig.mockResolvedValue(baseAppConfig);
+      const app = createApp(mockUser);
+
+      let response = await request(app).get('/api/config');
+      expect(response.body.mcpApps).not.toHaveProperty('openViewsOnLoad');
+      expect(response.body.mcpApps.enabled).toBe(false);
+
+      process.env.MCP_APPS_OPEN_ON_LOAD = 'true';
+      response = await request(app).get('/api/config');
+      expect(response.body.mcpApps.openViewsOnLoad).toBe(true);
+      expect(response.body.mcpApps.enabled).toBe(false);
     });
 
     describe('pull requests', () => {

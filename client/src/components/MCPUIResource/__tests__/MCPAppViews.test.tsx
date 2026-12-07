@@ -438,4 +438,68 @@ describe('MCPAppViews', () => {
     expect(container).toHaveStyle({ height: `${height}px` });
     expect(container?.style.minHeight).toBe('');
   });
+
+  describe('openViewsOnLoad', () => {
+    const openOnLoad = (maxActiveViews?: number) =>
+      ({
+        mcpApps: { enabled: true, legacyHtmlEnabled: true, openViewsOnLoad: true, maxActiveViews },
+      }) as TStartupConfig;
+
+    it('opens each view with no click, up to the view limit, and keeps the button for the rest', async () => {
+      const attachments = [
+        attachment(
+          { toolCallId: 'on-load', agentId: 'agent', stepId: 'step' },
+          Array.from({ length: 3 }, (_, i) => app({ resourceId: `r${i}`, toolName: `tool${i}` })),
+        ),
+      ];
+      const view = render(
+        <MCPAppsPolicyProvider startupConfig={openOnLoad(2)} ready userId="user-1">
+          <MCPAppViews attachments={attachments} />
+        </MCPAppsPolicyProvider>,
+      );
+      await waitFor(() => expect(frames(view.container)).toHaveLength(2));
+      expect(view.getAllByRole('button', { name: /com_ui_mcp_app_open_named/ })).toHaveLength(1);
+      expect(view.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('keeps a closed view closed and does not move focus', async () => {
+      const attachments = [
+        attachment({ toolCallId: 'closed', agentId: 'agent', stepId: 'step' }, [app({})]),
+      ];
+      const unrelated = document.createElement('button');
+      document.body.appendChild(unrelated);
+      unrelated.focus();
+      const view = render(
+        <MCPAppsPolicyProvider startupConfig={openOnLoad()} ready userId="user-1">
+          <MCPAppViews attachments={attachments} />
+        </MCPAppsPolicyProvider>,
+      );
+      await waitFor(() => expect(frames(view.container)).toHaveLength(1));
+      expect(unrelated).toHaveFocus();
+      fireEvent.click(view.getByRole('button', { name: /com_ui_mcp_app_close_named/ }));
+      view.rerender(
+        <MCPAppsPolicyProvider startupConfig={openOnLoad()} ready userId="user-1">
+          <MCPAppViews attachments={attachments} />
+        </MCPAppsPolicyProvider>,
+      );
+      expect(frames(view.container)).toHaveLength(0);
+      expect(view.getByRole('button', { name: /com_ui_mcp_app_open_named/ })).toBeInTheDocument();
+      unrelated.remove();
+    });
+
+    it('does not open a read-only URI-only view', () => {
+      const attachments = [
+        attachment({ toolCallId: 'ro', agentId: 'agent', stepId: 'step' }, [
+          app({ text: undefined, resourceId: 'uri-only' }),
+        ]),
+      ];
+      const view = render(
+        <MCPAppsPolicyProvider startupConfig={openOnLoad()} ready userId="user-1">
+          <MCPAppViews attachments={attachments} />
+        </MCPAppsPolicyProvider>,
+      );
+      expect(view.getByText('com_ui_mcp_app_shared_unavailable')).toBeInTheDocument();
+      expect(mockUseMCPAppFrame).not.toHaveBeenCalled();
+    });
+  });
 });
