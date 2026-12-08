@@ -8,6 +8,7 @@ import {
   isDeniedAppRequest,
   isToolHiddenFromApp,
   isToolHiddenFromModel,
+  isUpstreamPrefixedToolName,
   listAppResources,
   listAppResourceTemplates,
   readAppResource,
@@ -428,5 +429,22 @@ describe('app proxy input validation', () => {
     expect(manager.listResources).not.toHaveBeenCalled();
     expect(manager.listResourceTemplates).not.toHaveBeenCalled();
     expect(manager.appToolCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('isUpstreamPrefixedToolName', () => {
+  it('accepts a prefix, the separator and a tool name', () => {
+    expect(isUpstreamPrefixedToolName('higgsfield__job_status', '__')).toBe(true);
+  });
+
+  it('refuses a bare name, an empty prefix and an empty tool name', () => {
+    expect(isUpstreamPrefixedToolName('job_status', '__')).toBe(false);
+    expect(isUpstreamPrefixedToolName('__job_status', '__')).toBe(false);
+    expect(isUpstreamPrefixedToolName('higgsfield__', '__')).toBe(false);
+  });
+
+  it('is never true without a separator', () => {
+    expect(isUpstreamPrefixedToolName('higgsfield__job_status', undefined)).toBe(false);
+    expect(isUpstreamPrefixedToolName('higgsfield__job_status', '')).toBe(false);
   });
 });

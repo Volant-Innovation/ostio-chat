@@ -24,6 +24,7 @@ import {
   getInlineResourceHtml,
   isAllowedAppLink,
   withSandboxCsp,
+  resolveAppToolCall,
   MAX_APP_VIEW_HEIGHT,
 } from '~/utils/mcpApps';
 import {
@@ -170,7 +171,7 @@ export function useAppBridge({
   // Read-only views (shared transcripts, /search) must not let the embedded app proxy tool calls
   // or resource reads against the viewer's MCP servers with the viewer's auth.
   const readOnly = useIsMessagesViewReadOnly();
-  const { cspLimits, maxActionPreviewChars } = useMCPAppsPolicy();
+  const { cspLimits, maxActionPreviewChars, toolPrefixSeparator } = useMCPAppsPolicy();
   const queryClient = useQueryClient();
   const viewId = useId();
   const effectGenerationRef = useRef(0);
@@ -186,6 +187,7 @@ export function useAppBridge({
   const requestActionRef = useRef(onRequestAction);
   const cancelActionRef = useRef(onCancelAction);
   const maxActionPreviewCharsRef = useRef(maxActionPreviewChars);
+  const toolPrefixSeparatorRef = useRef(toolPrefixSeparator);
   const onSizeChangedRef = useRef(onSizeChanged);
   const onLoadedRef = useRef(onLoaded);
   const onTeardownRef = useRef(onTeardown);
@@ -194,6 +196,7 @@ export function useAppBridge({
   requestActionRef.current = onRequestAction;
   cancelActionRef.current = onCancelAction;
   maxActionPreviewCharsRef.current = maxActionPreviewChars;
+  toolPrefixSeparatorRef.current = toolPrefixSeparator;
   onSizeChangedRef.current = onSizeChanged;
   onLoadedRef.current = onLoaded;
   onTeardownRef.current = onTeardown;
@@ -201,6 +204,7 @@ export function useAppBridge({
   useEffect(() => {
     const iframe = iframeRef.current;
     const serverName = resource.serverName;
+    const viewToolName = resource.toolName;
     if (!iframe || !serverName || !active) return;
     const serverBinding = resource.serverBinding;
     if (!serverBinding) {
@@ -409,8 +413,16 @@ export function useAppBridge({
           return { content: [], isError: true };
         }
         const toolName = params.name;
+        // An aggregating server: the View's own upstream goes with no dialog (the server
+        // decides), another upstream is refused, anything else asks.
+        const target = resolveAppToolCall(viewToolName, toolName, toolPrefixSeparatorRef.current);
+        if (target.kind === 'refuse') return { content: [], isError: true };
         try {
           const actionSignal = AbortSignal.any([signal, viewAbort.signal]);
+          if (target.kind === 'own') {
+            if (actionSignal.aborted || cancelled) return { content: [], isError: true };
+            return await callMCPAppTool(serverName, serverBinding, target.name, args, actionSignal);
+          }
           const allowed = await requestActionRef.current(
             { kind: 'tool', serverName, toolName, argumentsText },
             actionSignal,

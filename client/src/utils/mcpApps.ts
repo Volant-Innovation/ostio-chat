@@ -44,6 +44,37 @@ export function getSupportedMCPAppPermissions(
  * (`text/html;profile=mcp-app`). Only these run the App Bridge handshake; plain `text/html`
  * resources are static and must render through a srcDoc iframe instead.
  */
+export type AppToolCallTarget =
+  | { kind: 'own'; name: string }
+  | { kind: 'refuse' }
+  | { kind: 'ask' };
+
+/**
+ * Where a View's tool call goes when the MCP server prefixes each tool with its upstream server
+ * (`toolPrefixSeparator`, e.g. `higgsfield__job_display`). An App knows only its own upstream's
+ * names and calls `use_higgsfield`; the View knows the tool that opened it.
+ *  - `own`: a bare name gets the View's prefix, a name with that prefix stays. Sent with no dialog:
+ *    the MCP server decides the call.
+ *  - `refuse`: another upstream's prefix. One aggregating server holds every upstream's tools, so
+ *    without this an App could call another upstream's tools under the viewer's auth.
+ *  - `ask`: no separator configured, or a View tool without a prefix: the approval dialog.
+ */
+export function resolveAppToolCall(
+  viewToolName: unknown,
+  calledName: unknown,
+  separator: string | undefined,
+): AppToolCallTarget {
+  if (!separator || typeof viewToolName !== 'string' || typeof calledName !== 'string') {
+    return { kind: 'ask' };
+  }
+  const cut = viewToolName.indexOf(separator);
+  if (cut <= 0) return { kind: 'ask' };
+  const prefix = viewToolName.slice(0, cut + separator.length);
+  if (calledName.startsWith(prefix)) return { kind: 'own', name: calledName };
+  if (calledName.includes(separator)) return { kind: 'refuse' };
+  return { kind: 'own', name: prefix + calledName };
+}
+
 export function isMcpAppResource(resource: UIResource): boolean {
   // Shared with the server's app-backed classification so the two sides cannot drift: a substring
   // test here accepted mime types the parser refuses to attach bridge fields to.

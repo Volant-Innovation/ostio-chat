@@ -359,6 +359,10 @@ router.get('/', async function (req, res) {
         ),
         /** Display only: the views still need `mcpSettings.apps` and a free view slot. */
         ...(isEnabled(process.env.MCP_APPS_OPEN_ON_LOAD) ? { openViewsOnLoad: true } : {}),
+        /** A View's own tool calls go with no approval dialog; the MCP server decides each one. */
+        ...(process.env.MCP_APPS_TOOL_PREFIX_SEPARATOR
+          ? { toolPrefixSeparator: process.env.MCP_APPS_TOOL_PREFIX_SEPARATOR }
+          : {}),
       },
       ...codeEnvironmentMoveCapabilities,
       ...resolveCodeWorkspaceInheritanceCapability(process.env.CODE_ENVIRONMENT_DECISION_VERSION),

@@ -8,6 +8,7 @@ import {
   clampAppViewHeight,
   withSandboxCsp,
   getResourceKey,
+  resolveAppToolCall,
   MAX_APP_VIEW_HEIGHT,
   MIN_APP_VIEW_HEIGHT,
   MAX_CAROUSEL_VIEW_HEIGHT,
@@ -528,5 +529,33 @@ describe('getResourceKey', () => {
   it('prefers the resource id and falls back to the uri', () => {
     expect(getResourceKey({ resourceId: 'r1', uri: 'ui://a' } as UIResource)).toBe('r1');
     expect(getResourceKey({ resourceId: '', uri: 'ui://a' } as UIResource)).toBe('ui://a');
+  });
+});
+
+describe('resolveAppToolCall', () => {
+  const VIEW = 'higgsfield__job_display';
+
+  it("gives a bare name the View's prefix, with no dialog", () => {
+    expect(resolveAppToolCall(VIEW, 'use_higgsfield', '__')).toEqual({
+      kind: 'own',
+      name: 'higgsfield__use_higgsfield',
+    });
+  });
+
+  it("keeps a name that already has the View's prefix", () => {
+    expect(resolveAppToolCall(VIEW, 'higgsfield__job_status', '__')).toEqual({
+      kind: 'own',
+      name: 'higgsfield__job_status',
+    });
+  });
+
+  it("refuses another upstream's tool", () => {
+    expect(resolveAppToolCall(VIEW, 'binna__as_run', '__')).toEqual({ kind: 'refuse' });
+  });
+
+  it('asks without a separator, or for a View tool without a prefix', () => {
+    expect(resolveAppToolCall(VIEW, 'use_higgsfield', undefined)).toEqual({ kind: 'ask' });
+    expect(resolveAppToolCall('job_display', 'use_higgsfield', '__')).toEqual({ kind: 'ask' });
+    expect(resolveAppToolCall(undefined, 'use_higgsfield', '__')).toEqual({ kind: 'ask' });
   });
 });

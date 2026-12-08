@@ -61,6 +61,7 @@ import {
   type MCPAppRuntimeTarget,
 } from './apps/binding';
 import { getMCPAppToolsPublicationGeneration, getMCPToolsChangedGeneration } from './toolsChanged';
+import { getToolUiResourceUri, isToolHiddenFromApp, isUpstreamPrefixedToolName } from './apps';
 import { mcpOptionsContainGraphTokenPlaceholder, preProcessGraphTokens } from '~/utils/graph';
 import { resolveDirectOpenIDBearerConfig, usesDirectOpenIDBearerRecovery } from './openid';
 import { createLazyOboUpstreamTokenProvider, awaitOboOperation } from '~/mcp/oauth/obo';
@@ -71,7 +72,6 @@ import { MCPServersInitializer } from './registry/MCPServersInitializer';
 import { OboTokenResolutionError, resolveOboToken } from '~/mcp/oauth';
 import { MCPServerCatalogRecoveryTracker } from './catalog/recovery';
 import { assertToolApprovalTransportEpoch } from '~/tools/approval';
-import { getToolUiResourceUri, isToolHiddenFromApp } from './apps';
 import { MCPServerInspector } from './registry/MCPServerInspector';
 import { MCPServersRegistry } from './registry/MCPServersRegistry';
 import { UserConnectionManager } from './UserConnectionManager';
@@ -2738,7 +2738,12 @@ Please follow these instructions when using tools from the respective MCP server
           `${logPrefix} Tool catalog for server "${serverName}" is not currently available.`,
         );
       }
-      if (!this.knownToolNamesCache.get(cacheKey)?.has(toolName)) {
+      // An aggregating server's prefixed name goes on even when its list does not hold it: a
+      // progressive list names only some tools, and that server decides the call.
+      if (
+        !this.knownToolNamesCache.get(cacheKey)?.has(toolName) &&
+        !isUpstreamPrefixedToolName(toolName, process.env.MCP_APPS_TOOL_PREFIX_SEPARATOR)
+      ) {
         throw new McpError(
           ErrorCode.InvalidRequest,
           `${logPrefix} Tool "${toolName}" is not available on server "${serverName}".`,

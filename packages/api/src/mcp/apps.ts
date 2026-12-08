@@ -84,6 +84,21 @@ export function isToolHiddenFromApp(tool: ToolWithMeta): boolean {
   return Array.isArray(visibility) && !visibility.includes('app');
 }
 
+/**
+ * Is `toolName` an upstream-prefixed name (`<prefix><separator><tool>`) of an aggregating MCP
+ * server (`MCP_APPS_TOOL_PREFIX_SEPARATOR`)? Such a name may reach the server for an App's call
+ * even when the server's list does not hold it: a progressive list names only some tools, and the
+ * server decides the call. Unset separator: never.
+ */
+export function isUpstreamPrefixedToolName(
+  toolName: string,
+  separator: string | undefined,
+): boolean {
+  if (!separator) return false;
+  const cut = toolName.indexOf(separator);
+  return cut > 0 && cut + separator.length < toolName.length;
+}
+
 export function isToolHiddenFromModel(tool: ToolWithMeta): boolean {
   const visibility = (tool._meta?.ui as McpUiToolMeta | undefined)?.visibility;
   return Array.isArray(visibility) && !visibility.includes('model');
