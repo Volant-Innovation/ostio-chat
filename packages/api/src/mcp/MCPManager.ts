@@ -23,6 +23,7 @@ import type { RequestBody } from '~/types';
 import type * as t from './types';
 import {
   getMissingRuntimeBodyPlaceholderFields,
+  appToolPrefixSeparator,
   toCatalogConnectionConfig,
   applyRequestHeaders,
   createDeadlineAbortSignal,
@@ -2738,11 +2739,13 @@ Please follow these instructions when using tools from the respective MCP server
           `${logPrefix} Tool catalog for server "${serverName}" is not currently available.`,
         );
       }
-      // An aggregating server's prefixed name goes on even when its list does not hold it: a
-      // progressive list names only some tools, and that server decides the call.
+      // On a server the operator marked as aggregating (`toolPrefixSeparator`), a prefixed name
+      // goes on even when its list does not hold it: a progressive list names only some tools,
+      // and that server decides the call. Every other server keeps the list check.
+      const separator = appToolPrefixSeparator(context.connectionTarget.serverConfig);
       if (
         !this.knownToolNamesCache.get(cacheKey)?.has(toolName) &&
-        !isUpstreamPrefixedToolName(toolName, process.env.MCP_APPS_TOOL_PREFIX_SEPARATOR)
+        !isUpstreamPrefixedToolName(toolName, separator)
       ) {
         throw new McpError(
           ErrorCode.InvalidRequest,

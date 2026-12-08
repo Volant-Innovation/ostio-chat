@@ -3920,12 +3920,6 @@ export type TMCPAppsPolicy = {
   sandboxUrl?: string;
   /** Open each App view when its message shows, while a view slot is free (`MCP_APPS_OPEN_ON_LOAD`). */
   openViewsOnLoad?: boolean;
-  /**
-   * The separator between an upstream server's prefix and a tool name, for an MCP server that
-   * aggregates several upstreams (`MCP_APPS_TOOL_PREFIX_SEPARATOR`, e.g. `__`). Set: a View calls
-   * its own upstream's tools with no approval dialog, and the MCP server decides each call.
-   */
-  toolPrefixSeparator?: string;
 };
 
 /** Aggregate App-bearing message target; cannot exceed the safe storage ceiling. */

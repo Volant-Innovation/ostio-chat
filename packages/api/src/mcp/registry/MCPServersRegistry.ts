@@ -143,6 +143,7 @@ const ADMIN_CONFIGURABLE_FIELDS = [
   'iconPath',
   'startup',
   'chatMenu',
+  'toolPrefixSeparator',
   'serverInstructions',
   'customUserVars',
   'timeout',

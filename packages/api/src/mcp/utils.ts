@@ -721,6 +721,17 @@ export function isUserSourced(config: Pick<ParsedServerConfig, 'source' | 'dbId'
 }
 
 /**
+ * The server's `toolPrefixSeparator` when it applies: set by the operator on a yaml or config-tier
+ * server. A user-sourced server never gets it, so a user cannot widen what an App may call.
+ */
+export function appToolPrefixSeparator(
+  config: Pick<ParsedServerConfig, 'source' | 'dbId' | 'toolPrefixSeparator'> | null | undefined,
+): string | undefined {
+  if (!config || isUserSourced(config)) return undefined;
+  return config.toolPrefixSeparator || undefined;
+}
+
+/**
  * Resolves the instructions text for a server, mirroring how the inspector fills them:
  * an enabled flag resolves to the text fetched from the server, while an operator-authored
  * string is used verbatim. Anything else (`false`, unset) yields no instructions.
@@ -770,6 +781,8 @@ export function redactServerSecrets(
     /** Trust tier (yaml/config/user) — safe to expose; used by the UI for display purposes. */
     source: config.source,
     consumeOnly: config.consumeOnly,
+    /** Lets the App bridge resolve a View's bare tool names; operator servers only. */
+    toolPrefixSeparator: appToolPrefixSeparator(config),
     inspectionFailed: config.inspectionFailed,
     customUserVars: config.customUserVars,
     serverInstructions: config.serverInstructions,

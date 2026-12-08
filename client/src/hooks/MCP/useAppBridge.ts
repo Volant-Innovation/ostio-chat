@@ -32,6 +32,8 @@ import {
   useIsMessagesViewReadOnly,
   useMCPAppsPolicy,
 } from '~/Providers';
+import { useCatalogReady } from '../useCatalogWarmup';
+import { useMCPServersQuery } from '~/data-provider';
 import { logger } from '~/utils';
 
 type MessageContentBlock = { type?: string; text?: string };
@@ -171,7 +173,14 @@ export function useAppBridge({
   // Read-only views (shared transcripts, /search) must not let the embedded app proxy tool calls
   // or resource reads against the viewer's MCP servers with the viewer's auth.
   const readOnly = useIsMessagesViewReadOnly();
-  const { cspLimits, maxActionPreviewChars, toolPrefixSeparator } = useMCPAppsPolicy();
+  const { cspLimits, maxActionPreviewChars } = useMCPAppsPolicy();
+  // A server the operator marked as aggregating (`toolPrefixSeparator`, from the server list):
+  // its View's own tool calls skip the dialog. Until the list loads, every call asks.
+  const mcpServersReady = useCatalogReady('mcpServers');
+  const { data: mcpServers } = useMCPServersQuery({ enabled: mcpServersReady });
+  const toolPrefixSeparator = resource.serverName
+    ? mcpServers?.[resource.serverName]?.toolPrefixSeparator
+    : undefined;
   const queryClient = useQueryClient();
   const viewId = useId();
   const effectGenerationRef = useRef(0);

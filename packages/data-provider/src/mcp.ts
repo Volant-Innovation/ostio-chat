@@ -282,6 +282,20 @@ const BaseOptionsSchema = z.object({
    */
   chatMenu: z.boolean().optional(),
   /**
+   * For a server that aggregates several upstream MCP servers and names each tool
+   * `<upstream><separator><tool>`: the separator (e.g. `__`). Operator-only, for this server
+   * alone, and ignored on a user-sourced server. Set: an MCP App's bare tool name gets the prefix
+   * of the tool that opened its View, its calls to that upstream skip the approval dialog (the
+   * server authorizes each call), calls to another upstream are refused, and an unlisted
+   * prefixed name may reach the server (a progressive tool list names only some tools).
+   */
+  toolPrefixSeparator: z
+    .string()
+    .min(1)
+    .max(8)
+    .regex(/^\S+$/, 'must not contain whitespace')
+    .optional(),
+  /**
    * Controls server instruction behavior:
    * - undefined/not set: No instructions included (default)
    * - true: Use server-provided instructions
@@ -582,6 +596,7 @@ const omitServerManagedFields = <T extends z.ZodObject<z.ZodRawShape>>(schema: T
     oauthRefreshCoordination: true,
     oauthPersistenceWaitTimeout: true,
     chatMenu: true,
+    toolPrefixSeparator: true,
     serverInstructions: true,
     requiresOAuth: true,
     oauthPrompt: true,

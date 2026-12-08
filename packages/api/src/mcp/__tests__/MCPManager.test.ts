@@ -5646,6 +5646,44 @@ describe('MCPManager', () => {
       expect(hiddenRequest).not.toHaveBeenCalled();
     });
 
+    it('sends an unlisted prefixed name only on a server the operator marked as aggregating', async () => {
+      const base = { type: 'sse', url: 'https://example.com/mcp' };
+      const call = async (config: Partial<t.ParsedServerConfig>, toolName: string) => {
+        (MCPManager as unknown as { instance: null }).instance = null;
+        const request = jest.fn().mockResolvedValue({ content: [{ type: 'text', text: 'done' }] });
+        const manager = await createAppManager(newMCPServersConfig());
+        jest
+          .spyOn(manager, 'getConnection')
+          .mockResolvedValue(connection(request, [{ name: 'up__listed', _meta: {} }]));
+        const outcome = manager
+          .appToolCall({
+            ...context('srv', { ...base, ...config } as t.ParsedServerConfig),
+            toolName,
+            toolArguments: {},
+          })
+          .then(
+            () => 'sent',
+            () => 'refused',
+          );
+        return { outcome: await outcome, request };
+      };
+
+      const marked = await call({ source: 'yaml', toolPrefixSeparator: '__' }, 'up__unlisted');
+      expect(marked.outcome).toBe('sent');
+      expect(marked.request).toHaveBeenCalledWith(
+        expect.objectContaining({ params: { name: 'up__unlisted', arguments: {} } }),
+        expect.anything(),
+        expect.anything(),
+      );
+      expect((await call({ source: 'yaml' }, 'up__unlisted')).outcome).toBe('refused');
+      expect((await call({ source: 'yaml', toolPrefixSeparator: '__' }, 'unlisted')).outcome).toBe(
+        'refused',
+      );
+      expect(
+        (await call({ source: 'user', toolPrefixSeparator: '__' }, 'up__unlisted')).outcome,
+      ).toBe('refused');
+    });
+
     it.each([
       { name: 'incomplete', snapshot: { tools: [], complete: false } },
       { name: 'empty', snapshot: { tools: [], complete: true } },

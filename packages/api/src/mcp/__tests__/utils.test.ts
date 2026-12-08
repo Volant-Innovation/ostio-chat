@@ -21,6 +21,7 @@ import {
   hasRuntimeContextPlaceholders,
   getMissingRuntimeBodyPlaceholderFields,
   isUserSourced,
+  appToolPrefixSeparator,
   validateMCPServerConfig,
   requiresEphemeralUserConnection,
   requiresOAuthMachinery,
@@ -688,6 +689,30 @@ describe('isClientRejectionMessage', () => {
 
   it('should return false for unrelated messages', () => {
     expect(isClientRejectionMessage('server error')).toBe(false);
+  });
+});
+
+describe('appToolPrefixSeparator', () => {
+  it("returns an operator server's separator", () => {
+    expect(appToolPrefixSeparator({ source: 'yaml', toolPrefixSeparator: '__' })).toBe('__');
+    expect(appToolPrefixSeparator({ source: 'config', toolPrefixSeparator: '::' })).toBe('::');
+  });
+
+  it('never applies to a user-sourced server, an unset value or no config', () => {
+    expect(appToolPrefixSeparator({ source: 'user', toolPrefixSeparator: '__' })).toBeUndefined();
+    expect(appToolPrefixSeparator({ dbId: 'abc', toolPrefixSeparator: '__' })).toBeUndefined();
+    expect(appToolPrefixSeparator({ source: 'yaml' })).toBeUndefined();
+    expect(appToolPrefixSeparator(undefined)).toBeUndefined();
+  });
+
+  it('reaches the client only for an operator server', () => {
+    const base = { type: 'sse', url: 'https://example.com/mcp', toolPrefixSeparator: '__' };
+    expect(
+      redactServerSecrets({ ...base, source: 'yaml' } as ParsedServerConfig).toolPrefixSeparator,
+    ).toBe('__');
+    expect(
+      redactServerSecrets({ ...base, source: 'user' } as ParsedServerConfig).toolPrefixSeparator,
+    ).toBeUndefined();
   });
 });
 
