@@ -241,6 +241,28 @@ describe('background task shutdown', () => {
     });
   });
 
+  describe('pendingResultCount', () => {
+    it('counts each task until its result is durable, for the drain before a stop', async () => {
+      const registry = new BackgroundTaskRegistryClass();
+      expect(registry.pendingResultCount()).toBe(0);
+      const first = controlledHandle();
+      const second = controlledHandle();
+      registry.trackShutdown(createTask(registry, 'first'), first.handle);
+      registry.trackShutdown(createTask(registry, 'second'), second.handle);
+      expect(registry.pendingResultCount()).toBe(2);
+
+      first.settle();
+      await first.handle.settled;
+      await Promise.resolve();
+      expect(registry.pendingResultCount()).toBe(1);
+
+      second.settle();
+      await second.handle.settled;
+      await Promise.resolve();
+      expect(registry.pendingResultCount()).toBe(0);
+    });
+  });
+
   describe('registerBackgroundTaskShutdown', () => {
     type RegisteredTask = [string, () => void | Promise<void>, shutdown.ShutdownTaskOptions?];
 

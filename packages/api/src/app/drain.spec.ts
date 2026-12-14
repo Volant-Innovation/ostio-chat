@@ -26,6 +26,7 @@ const NONE: DrainCounts = {
   ownedJobs: 0,
   openProviderExecutions: 0,
   cleanupPending: 0,
+  backgroundTasks: 0,
   failedDrainRecords: 0,
 };
 
@@ -173,7 +174,12 @@ describe('createDrain', () => {
     await request(app).post(DRAIN_PATH).expect(200);
     expect(await status(app)).toMatchObject({ draining: true, inFlightRequests: 0, idle: true });
 
-    for (const key of ['ownedJobs', 'openProviderExecutions', 'cleanupPending'] as const) {
+    for (const key of [
+      'ownedJobs',
+      'openProviderExecutions',
+      'cleanupPending',
+      'backgroundTasks',
+    ] as const) {
       live[key] = 1;
       expect((await status(app)).idle).toBe(false);
       live[key] = 0;

@@ -1471,6 +1471,11 @@ export class BackgroundTaskRegistryClass {
     return this.admissionClosed;
   }
 
+  /** Tasks whose result is not durable yet: a drain waits for them before the stop. */
+  pendingResultCount(): number {
+    return this.shutdownHandles.size;
+  }
+
   /** Registers a new task's shutdown controls until its result is durable. */
   trackShutdown(task: BackgroundTask, handle: BackgroundTaskShutdownHandle): void {
     this.shutdownHandles.set(task, handle);

@@ -150,7 +150,10 @@ const CHAT_START_RETRY_AFTER_SECONDS = '1';
  */
 const drain = isEnabled(process.env.LOCAL_DRAIN_API)
   ? createDrain({
-      counts: () => GenerationJobManager.getDrainCounts(),
+      counts: () => ({
+        ...GenerationJobManager.getDrainCounts(),
+        backgroundTasks: backgroundTaskRegistry.pendingResultCount(),
+      }),
       onDrain: () => backgroundTaskRegistry.closeAdmission(),
       onUndrain: () => backgroundTaskRegistry.reopenAdmission(),
     })

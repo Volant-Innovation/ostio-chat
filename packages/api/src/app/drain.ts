@@ -35,6 +35,8 @@ export type DrainCounts = {
   openProviderExecutions: number;
   /** Partial answers of disconnected clients still being written. */
   cleanupPending: number;
+  /** Background tool tasks whose result is not stored yet. A stop would interrupt them. */
+  backgroundTasks: number;
   /** Since start: final writes that failed. Open work cannot show them; this can. */
   failedDrainRecords: number;
 };
@@ -45,7 +47,7 @@ export type DrainStatus = DrainCounts & {
   inFlightRequests: number;
   /** Open event streams. Not work: after the stop the client reconnects elsewhere. */
   observers: number;
-  /** Draining, and no job, model call, pending write or request is open. */
+  /** Draining, and no job, model call, pending write, background task or request is open. */
   idle: boolean;
 };
 
@@ -130,6 +132,7 @@ export function createDrain({ counts, onDrain, onUndrain }: DrainOptions): Drain
       current.ownedJobs +
       current.openProviderExecutions +
       current.cleanupPending +
+      current.backgroundTasks +
       inFlightRequests;
     return { draining, ...current, inFlightRequests, observers, idle: draining && busy === 0 };
   };
