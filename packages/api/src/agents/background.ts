@@ -1462,6 +1462,11 @@ export class BackgroundTaskRegistryClass {
     this.admissionClosed = true;
   }
 
+  /** Admits new background tasks again, after a drain the deployment called off (`app/drain.ts`). */
+  reopenAdmission(): void {
+    this.admissionClosed = false;
+  }
+
   isAdmissionClosed(): boolean {
     return this.admissionClosed;
   }

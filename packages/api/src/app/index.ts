@@ -15,6 +15,7 @@ export * from './resolve';
 export * from './shutdown';
 export * from './server';
 export * from './readiness';
+export * from './drain';
 export * from './origin';
 export * from './agents';
 export { applyLoadedConfig, recordLoadedConfig } from './runtime';

@@ -1157,6 +1157,28 @@ class GenerationJobManagerClass {
    * Installs the account admission check, which `createJob` runs before it creates any durable
    * state. The caller supplies it, keeping the stream package storage-free.
    */
+  /** Final writes (provider-drain records) that threw, since start, for a drain's status. */
+  private failedDrainRecords = 0;
+
+  /**
+   * What this process still runs, for a drain (`app/drain.ts`). The first three must be 0
+   * before it stops. `failedDrainRecords` only grows: a failed final write closes its
+   * tracker like a good one, so open work cannot show it.
+   */
+  getDrainCounts(): {
+    ownedJobs: number;
+    openProviderExecutions: number;
+    cleanupPending: number;
+    failedDrainRecords: number;
+  } {
+    return {
+      ownedJobs: this.ownedJobs.size,
+      openProviderExecutions: this.openProviderExecutions.size,
+      cleanupPending: this.subscriberCleanupPromises.size,
+      failedDrainRecords: this.failedDrainRecords,
+    };
+  }
+
   setAdmissionGuard(guard?: (userId: string) => Promise<boolean>): void {
     this.admissionGuard = guard;
   }
@@ -8460,6 +8482,9 @@ class GenerationJobManagerClass {
         providerExecutionId,
         terminalPersistencePending,
       );
+    } catch (error) {
+      this.failedDrainRecords += 1;
+      throw error;
     } finally {
       /** Settles the shutdown wait whether or not the record succeeded: a drain that failed
        *  to write has nothing further to wait for, and holding shutdown open on it would only

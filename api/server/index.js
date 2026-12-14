@@ -55,6 +55,9 @@ const {
   registerBackgroundTaskShutdown,
   configureServerTimeouts,
   createReadinessHandler,
+  createDrain,
+  isGenerationStart,
+  backgroundTaskRegistry,
   keyvRedisClient,
   ioredisClient,
   cacheConfig,
@@ -140,15 +143,36 @@ let scheduleEngineState = 'starting';
 const SERVER_NOT_READY_CODE = 'SERVER_NOT_READY';
 const CHAT_START_RETRY_AFTER_SECONDS = '1';
 
+/**
+ * The drain (`LOCAL_DRAIN_API`): before a deployment stops this process, it leaves
+ * rotation and refuses new chat starts with the same retryable 503 as during start-up,
+ * while the work it holds runs to its end. Unset, nothing changes. See `app/drain.ts`.
+ */
+const drain = isEnabled(process.env.LOCAL_DRAIN_API)
+  ? createDrain({
+      counts: () => GenerationJobManager.getDrainCounts(),
+      onDrain: () => backgroundTaskRegistry.closeAdmission(),
+      onUndrain: () => backgroundTaskRegistry.reopenAdmission(),
+    })
+  : null;
+const isServing = () => serverReady && !drain?.isDraining();
+
 const rejectChatStartsUntilReady = (req, res, next) => {
-  if (serverReady || req.method !== 'POST' || req.path === '/abort') {
+  // Starting: every chat POST but abort waits, as upstream. Draining: only a NEW
+  // generation start from a client (`isGenerationStart`); the controls of a running
+  // answer and the process's own trigger deliveries go on.
+  const starting = !serverReady && req.method === 'POST' && req.path !== '/abort';
+  const leaving = serverReady && drain?.isDraining() && isGenerationStart(req);
+  if (!starting && !leaving) {
     return next();
   }
 
   res.set('Retry-After', CHAT_START_RETRY_AFTER_SECONDS);
   return res.status(503).json({
     code: SERVER_NOT_READY_CODE,
-    error: 'Server is still starting. Please retry shortly.',
+    error: starting
+      ? 'Server is still starting. Please retry shortly.'
+      : 'Server is leaving rotation. Please retry shortly.',
   });
 };
 
@@ -377,12 +401,17 @@ const startServer = async () => {
   app.get('/livez', (_req, res) => res.status(200).send('OK'));
   app.get(
     '/readyz',
-    createReadinessHandler(() => serverReady, {
+    createReadinessHandler(isServing, {
       useRedis: cacheConfig.USE_REDIS,
       ioredis: ioredisClient,
       keyv: keyvRedisClient,
     }),
   );
+  /* The drain's routes, then its request count: ahead of every other route. */
+  if (drain) {
+    app.use(drain.router);
+    app.use(drain.tracker);
+  }
 
   /* Middleware */
   app.use(requestContextMiddleware);
