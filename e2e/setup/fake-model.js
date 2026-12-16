@@ -134,6 +134,7 @@ const TOOL_APPROVAL_MARKER = 'E2E_TOOL_APPROVAL:';
 const FLUX_IMAGE_MARKER = 'E2E_FLUX_IMAGE:';
 const FLUX_TOOL_NAME = 'flux';
 const INVALID_TOOL_ARGS_MARKER = 'E2E_INVALID_TOOL_ARGS:';
+const MCP_QUESTION_MARKER = 'E2E_MCP_QUESTION:';
 const TOOL_APPROVAL_BATCH_MARKER = 'E2E_TOOL_APPROVAL_BATCH:';
 const TOOL_APPROVAL_RESTRICTED_MARKER = 'E2E_TOOL_APPROVAL_RESTRICTED:';
 const TOOL_APPROVAL_REWRITE_MARKER = 'E2E_TOOL_APPROVAL_REWRITE:';
@@ -206,6 +207,7 @@ const ASK_USER_QUESTION_NAME = 'ask_user_question';
 const CHECK_BACKGROUND_TASK_TOOL_NAME = 'check_background_task';
 const APPROVAL_TOOL_NAME = 'approval_probe_mcp_e2e-memory';
 const WORK_ITEM_TOOL_NAME = 'create_work_item_mcp_e2e-memory';
+const MCP_QUESTION_TOOL_NAME = 'ask_person_mcp_e2e-memory';
 const APPROVAL_TOOL_CALL_PREFIX = 'call_e2e_approval_';
 const BACKGROUND_DISPATCH_TOOL_CALL_ID = 'call_e2e_background_dispatch';
 const BACKGROUND_COLLECT_TOOL_CALL_ID = 'call_e2e_background_collect';
@@ -2635,6 +2637,33 @@ function subagentActivityResponses(text) {
   };
 }
 
+/** Calls the tool that asks the person (`<kind>-<label>`), then reports what it answered. */
+function mcpQuestionResponses(value, toolNames) {
+  if (!toolNames.has(MCP_QUESTION_TOOL_NAME)) {
+    return {
+      responses: [`E2E question unavailable: ${MCP_QUESTION_TOOL_NAME} was not advertised.`],
+    };
+  }
+  const toolCallId = `call_e2e_question_${value}`;
+  return {
+    responses: ['', ''],
+    toolCalls: [
+      {
+        id: toolCallId,
+        name: MCP_QUESTION_TOOL_NAME,
+        args: { kind: value.split('-')[0], label: value },
+        type: 'tool_call',
+      },
+    ],
+    resolveOnStream: (streamMessages) => {
+      const toolMessage = findLastToolMessage(streamMessages, toolCallId);
+      return toolMessage
+        ? { responses: [`E2E model read: ${getContentText(toolMessage.content)}`] }
+        : null;
+    },
+  };
+}
+
 /** Calls the work-item tool with a string where the schema declares an object or null,
  *  then reports the tool result verbatim so a test can read what the model was told. */
 function invalidToolArgsResponses(label, toolNames) {
@@ -3817,6 +3846,11 @@ function resolveResponses({ graph, messages, text, toolNames }) {
   const invalidArgsLabel = getMarkerValue(text, INVALID_TOOL_ARGS_MARKER);
   if (invalidArgsLabel) {
     return invalidToolArgsResponses(invalidArgsLabel, toolNames);
+  }
+
+  const mcpQuestion = getMarkerValue(text, MCP_QUESTION_MARKER);
+  if (mcpQuestion) {
+    return mcpQuestionResponses(mcpQuestion, toolNames);
   }
 
   const fluxImage = getMarkerValue(text, FLUX_IMAGE_MARKER);

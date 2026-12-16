@@ -933,6 +933,54 @@ describe('MCPManager', () => {
       expect(updateActivity).not.toHaveBeenCalled();
       expect(manager.getConnectionStats().activityEntries).toBe(0);
     });
+
+    it("sends the same call again with the person's answer to the tool's question", async () => {
+      const manager = new MCPManager();
+      const connection = createConnection();
+      const request = connection.client.request as jest.Mock;
+      const page = { mode: 'url', message: 'Confirm', url: 'https://mail.test/ok' };
+      request.mockResolvedValueOnce({
+        content: [{ type: 'text', text: 'The tool asks the person.' }],
+        isError: true,
+        _meta: {
+          'ai.ostio/inputRequired': { inputRequests: { q: { params: page } }, requestState: 's1' },
+        },
+      });
+      jest.spyOn(manager, 'getConnection').mockResolvedValue(connection);
+      const call = {
+        user: mockUser,
+        serverName,
+        serverConfig,
+        toolName: 'test_tool',
+        toolArguments: { to: 'bob' },
+        provider: 'openai' as const,
+        flowManager: mockFlowManager,
+      };
+      const responses = { q: { action: 'accept' as const } };
+      const [content] = await manager.callTool({ ...call, askPerson: async () => responses });
+
+      expect(JSON.stringify(content)).toContain('Tool result');
+      const sent = request.mock.calls.map(([{ params }]) => params);
+      expect(sent).toEqual([
+        expect.objectContaining({ _meta: { 'ai.ostio/elicitation': { form: {}, url: {} } } }),
+        {
+          name: 'test_tool',
+          arguments: { to: 'bob' },
+          _meta: {
+            'ai.ostio/elicitation': { form: {}, url: {} },
+            'ai.ostio/inputResponses': responses,
+            'ai.ostio/requestState': 's1',
+          },
+        },
+      ]);
+
+      request.mockClear();
+      await manager.callTool(call);
+      expect(request.mock.calls[0][0].params).toEqual({
+        name: 'test_tool',
+        arguments: { to: 'bob' },
+      });
+    });
   });
 
   describe('callTool - scheduled authority boundary', () => {

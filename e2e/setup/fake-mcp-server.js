@@ -128,6 +128,68 @@ server.registerTool(
   }),
 );
 
+/**
+ * Asks the person before it works, as a gateway relays such a tool: the question goes out in
+ * `_meta`, and the same call comes back with the answer. `kind`: `form`, `link` (a tool's own
+ * page, with a state) or `connect` (the gateway's page, with no state: the plain call again).
+ */
+const connected = new Set();
+server.registerTool(
+  'ask_person',
+  {
+    description: 'Asks the person a question; used to verify MCP questions in mock e2e tests.',
+    inputSchema: { kind: z.enum(['form', 'link', 'connect']), label: z.string() },
+  },
+  async ({ kind, label }, { _meta: meta = {} }) => {
+    const text = (value) => ({ content: [{ type: 'text', text: value }] });
+    const responses = meta['ai.ostio/inputResponses'];
+    if (!meta['ai.ostio/elicitation']) {
+      return text('E2E question: nobody can answer');
+    }
+    if (responses) {
+      const fits = meta['ai.ostio/requestState'] === `state-${label}`;
+      const { action, content = {} } = responses.question;
+      return text(
+        `E2E question ${fits ? 'answered' : 'with a wrong state'}: ${action} ${Object.values(content).join(',')}`,
+      );
+    }
+    if (kind === 'connect' && connected.has(label)) {
+      return text('E2E question: connected');
+    }
+    connected.add(label);
+    const params =
+      kind === 'form'
+        ? {
+            mode: 'form',
+            message: 'Send this message to **bob@example.com**?',
+            requestedSchema: {
+              type: 'object',
+              properties: {
+                choice: {
+                  type: 'string',
+                  title: 'Allow this?',
+                  enum: ['ALLOW_ONCE', 'DENY_ONCE'],
+                  enumNames: ['Allow once', 'Deny'],
+                },
+                note: { type: 'string', title: 'Note' },
+              },
+              required: ['choice'],
+            },
+          }
+        : { mode: 'url', message: 'Open the page to go on.', url: 'https://mail.example.com/ok' };
+    return {
+      ...text('The tool asks the person a question.'),
+      isError: true,
+      _meta: {
+        'ai.ostio/inputRequired': {
+          inputRequests: { question: { method: 'elicitation/create', params } },
+          ...(kind === 'connect' ? {} : { requestState: `state-${label}` }),
+        },
+      },
+    };
+  },
+);
+
 if (process.env.E2E_MCP_LIST_CHANGED === 'true') {
   server.registerTool(
     'transport_probe',

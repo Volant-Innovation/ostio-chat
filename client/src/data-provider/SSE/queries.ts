@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ACTIVE_JOBS_SUCCESSOR_GRACE_MS } from '@librechat/chat/react';
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import { apiBaseUrl, QueryKeys, request, dataService } from 'librechat-data-provider';
-import type { TConversation } from 'librechat-data-provider';
+import type { MCPQuestion, TConversation } from 'librechat-data-provider';
 import type { StreamStatusResponse } from '@librechat/chat';
 import {
   isNotFoundError,
@@ -41,6 +41,8 @@ export const genTitleQueryKey = (conversationId: string) => ['genTitle', convers
 /** Response type for active jobs query */
 export interface ActiveJobsResponse {
   activeJobIds: string[];
+  /** What MCP tools of those runs ask the person now. */
+  questions?: MCPQuestion[];
 }
 
 /** Module-level queue for title generation (survives re-renders).

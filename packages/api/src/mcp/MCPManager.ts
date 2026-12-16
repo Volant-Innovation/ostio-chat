@@ -18,6 +18,7 @@ import type { MCPClientCapabilityProfile } from './capabilities';
 import type { AuthIdentityContext } from '~/utils/identity';
 import type { GraphTokenResolver } from '~/utils/graph';
 import type { FlowStateManager } from '~/flow/manager';
+import type { MCPQuestionAsker } from './questions';
 import type { MCPOAuthTokens } from './oauth';
 import type { RequestBody } from '~/types';
 import type * as t from './types';
@@ -85,6 +86,7 @@ import { getMCPAgentConnectionKey } from './utils';
 import { isOwnedAbortError } from '~/utils/errors';
 import { markMCPToolResultError } from './status';
 import { withMCPRequestSignal } from './signal';
+import { callWithQuestions } from './questions';
 import { MCPConnection } from './connection';
 import { mcpConfig } from './mcpConfig';
 
@@ -1548,9 +1550,12 @@ Please follow these instructions when using tools from the respective MCP server
     mcpApps,
     scheduledMCPInvocation,
     unattended,
+    askPerson,
   }: {
     /** See {@link t.UserConnectionContext.unattended}. */
     unattended?: boolean;
+    /** Puts a question of the tool to the person. Absent: the tool is told nobody can answer. */
+    askPerson?: MCPQuestionAsker;
     scheduledBearerInvocation?: ScheduledMCPBearerInvocation;
     scheduledMCPInvocation?: ScheduledMCPInvocation;
     user?: IUser;
@@ -1996,7 +2001,7 @@ Please follow these instructions when using tools from the respective MCP server
           }
         }
 
-        const requestTool = async () => {
+        const sendToolRequest = async (meta?: Record<string, unknown>) => {
           if (isScheduledMCPBearer(requestScopedConnections) && directBearerRecovery) {
             if (!scheduledBearerInvocation)
               throw new ScheduledMCPBearerError('tool_policy_denied', serverName);
@@ -2038,6 +2043,7 @@ Please follow these instructions when using tools from the respective MCP server
                   params: {
                     name: toolName,
                     arguments: toolArguments,
+                    ...(meta && { _meta: meta }),
                   },
                 },
                 CallToolResultSchema,
@@ -2051,6 +2057,8 @@ Please follow these instructions when using tools from the respective MCP server
             isScheduledMCPBearer(requestScopedConnections) && directBearerRecovery,
           );
         };
+        const requestTool = () =>
+          callWithQuestions({ ask: askPerson, call: sendToolRequest, toolName, toolArguments });
 
         // Deliberately use `request`: the typed wrapper also enforces the tool's output schema and
         // rejects task-required tools, which would turn a server response into a host-side failure.

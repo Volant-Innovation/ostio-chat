@@ -6,10 +6,14 @@ const {
   FlowStateManager,
   evalKeyvRedisScript,
   MCPServersRegistry,
+  createMCPQuestions,
   OAuthReconnectionManager,
 } = require('@librechat/api');
 
 global.EventSource = EventSource;
+
+/** @type {import('@librechat/api').MCPQuestions} */
+let mcpQuestions = null;
 
 /** @type {FlowStateManager} */
 let flowManager = null;
@@ -50,6 +54,16 @@ function getActionFlowStateManager(flowsCache) {
   return actionFlowManager;
 }
 
+/**
+ * The questions MCP tools ask the person, in the cache every process shares.
+ * @param {Keyv} flowsCache
+ * @returns {import('@librechat/api').MCPQuestions}
+ */
+function getMCPQuestions(flowsCache) {
+  mcpQuestions ??= createMCPQuestions(flowsCache);
+  return mcpQuestions;
+}
+
 module.exports = {
   createMCPServersRegistry: MCPServersRegistry.createInstance,
   getMCPServersRegistry: MCPServersRegistry.getInstance,
@@ -57,6 +71,7 @@ module.exports = {
   getMCPManager: MCPManager.getInstance,
   getFlowStateManager,
   getActionFlowStateManager,
+  getMCPQuestions,
   createOAuthReconnectionManager: OAuthReconnectionManager.createInstance,
   getOAuthReconnectionManager: OAuthReconnectionManager.getInstance,
 };

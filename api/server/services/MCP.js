@@ -59,6 +59,7 @@ const {
   getMCPUserConnectionPoolKey,
   bindScheduledMCPInvocation,
   ScheduledMCPPolicyError,
+  createMCPQuestionAsker,
 } = require('@librechat/api');
 const {
   Time,
@@ -72,6 +73,7 @@ const {
   getOAuthReconnectionManager,
   getMCPServersRegistry,
   getFlowStateManager,
+  getMCPQuestions,
   getMCPManager,
 } = require('~/config');
 const db = require('~/models');
@@ -1408,6 +1410,14 @@ function createToolInstance({
           oauthStart,
           oauthEnd: oauthPrompt.end,
           unattended,
+          askPerson: createMCPQuestionAsker({
+            getQuestions: () => getMCPQuestions(flowsCache),
+            serverName,
+            userId,
+            conversationId: streamId,
+            attended: !unattended && !scheduledMCPInvocation && !scheduledBearerInvocation,
+            signal: derivedSignal,
+          }),
           graphTokenResolver: getGraphApiToken,
           oboTokenResolver: exchangeOboToken,
           oboTrustChecker: createOboTrustChecker(),

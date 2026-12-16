@@ -238,6 +238,8 @@ const baseEnv = {
   E2E_GIT_HOST_TOKEN: 'e2e-git-host-token',
   /** Resolved into the `e2e-memory` MCP server's env reference. */
   E2E_MCP_DEPLOYMENT: 'e2e-deployment',
+  /** Its `ask_person` tool asks the person during a call (mcp-questions.spec.ts). */
+  MCP_QUESTION_SERVERS: 'e2e-memory',
   NODE_EXTRA_CA_CERTS: gitHostCertPath,
   ...vanillaOverrides,
 };

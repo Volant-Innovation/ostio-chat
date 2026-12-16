@@ -37,6 +37,7 @@ const {
   persistMCPAuthorizationTransaction,
   resolveMCPOAuthTarget,
   canAccessMCPOAuthFlow,
+  createMCPQuestionHandler,
 } = require('@librechat/api');
 const {
   createMCPServerController,
@@ -62,6 +63,7 @@ const {
   getOAuthReconnectionManager,
   getMCPServersRegistry,
   getFlowStateManager,
+  getMCPQuestions,
   getMCPManager,
 } = require('~/config');
 const {
@@ -1405,6 +1407,17 @@ router.post(
   requireMCPAppsEnabled,
   mcpAppToolCallLimiter,
   appToolCall,
+);
+
+/**
+ * Answer a question an MCP tool asked the person during its call
+ * @route POST /api/mcp/questions/:questionId
+ */
+router.post(
+  '/questions/:questionId',
+  requireJwtAuth,
+  checkMCPUsePermissions,
+  createMCPQuestionHandler({ getQuestions: () => getMCPQuestions(getLogStores(CacheKeys.FLOWS)) }),
 );
 
 /**

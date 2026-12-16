@@ -31,8 +31,10 @@ const {
   generationRetryProbeLimiter,
   generationRetryLimiter,
   startSseKeepalive,
+  listMCPQuestions,
 } = require('@librechat/api');
 const { createSseStreamTelemetry } = require('@librechat/api/telemetry');
+const { CacheKeys } = require('librechat-data-provider');
 const { logger } = require('@librechat/data-schemas');
 const {
   uaParser,
@@ -480,14 +482,21 @@ router.get('/chat/stream/:streamId', async (req, res) => {
  * @route GET /chat/active
  * @desc Get all active generation job IDs for the current user
  * @access Private
- * @returns { activeJobIds: string[] }
+ * @returns { activeJobIds: string[], questions?: MCPQuestion[] }
  */
 router.get('/chat/active', async (req, res) => {
   const activeJobIds = await GenerationJobManager.getActiveJobIdsForUser(
     req.user.id,
     req.user.tenantId,
   );
-  res.json({ activeJobIds });
+  const open = await listMCPQuestions({
+    /** Loaded on use: only a deployment with the switch on needs them here. */
+    getQuestions: () =>
+      require('~/config').getMCPQuestions(require('~/cache').getLogStores(CacheKeys.FLOWS)),
+    userId: req.user.id,
+    conversationIds: activeJobIds,
+  });
+  res.json({ activeJobIds, ...open });
 });
 
 /**

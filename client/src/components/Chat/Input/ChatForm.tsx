@@ -98,6 +98,7 @@ const CodeWorkspaceMenu = lazyWithRecovery(() => import('./CodeWorkspaceMenu'));
 const CodeApprovalMenu = lazyWithRecovery(() => import('./CodeApprovalMenu'));
 const PromptsCommand = lazyWithRecovery(() => import('./PromptsCommand'));
 const SkillsCommand = lazyWithRecovery(() => import('./SkillsCommand'));
+const MCPQuestion = lazyWithRecovery(() => import('./MCPQuestion'));
 const ToolDialogs = lazyWithRecovery(() => import('./ToolDialogs'));
 const Mention = lazyWithRecovery(() => import('./Mention'));
 
@@ -736,6 +737,11 @@ const ChatForm = memo(function ChatForm({
           {index === 0 && (
             <Suspense fallback={null}>
               <AskUserQuestionPopover conversationId={conversationId} textAreaRef={textAreaRef} />
+            </Suspense>
+          )}
+          {index === 0 && conversationId != null && (
+            <Suspense fallback={null}>
+              <MCPQuestion conversationId={conversationId} />
             </Suspense>
           )}
           {index === 0 && conversationId != null && (

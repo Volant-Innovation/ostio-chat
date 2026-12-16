@@ -37,6 +37,7 @@ import type {
 import type { TInsightsAccessResponse, TInsightsParams, TInsightsResponse } from './types/insights';
 import type { ScheduleMCPConsentView, ConfirmScheduleMCPConsent } from './types/scheduleConsent';
 import type { CodeSetupAttempt, CodeSetupApprovalRequest } from './codeSetup';
+import type { MCPQuestion, MCPQuestionAnswer } from './types/mcpQuestions';
 import type { TFileConfig } from './file-config';
 import type * as tl from './types/tools';
 import type * as t from './types';
@@ -2215,10 +2216,19 @@ export function getGraphApiToken(params: q.GraphTokenParams): Promise<q.GraphTok
 /* Active Jobs */
 export interface ActiveJobsResponse {
   activeJobIds: string[];
+  /** What MCP tools of those runs ask the person now. Absent when nothing is asked. */
+  questions?: MCPQuestion[];
 }
 
 export const getActiveJobs = (): Promise<ActiveJobsResponse> => {
   return request.get(endpoints.activeJobs());
+};
+
+export const answerMCPQuestion = ({
+  id,
+  ...answer
+}: MCPQuestionAnswer): Promise<{ ok: boolean }> => {
+  return request.post(endpoints.mcpQuestion(id), answer);
 };
 
 export function getScheduleMCPConsent(id: string): Promise<ScheduleMCPConsentView> {
