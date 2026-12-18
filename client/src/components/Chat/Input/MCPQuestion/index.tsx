@@ -3,7 +3,7 @@ import { isAxiosError } from 'axios';
 import ReactMarkdown from 'react-markdown';
 import { Button } from '@librechat/client';
 import { useComposerOverlay } from '@librechat/chat/react';
-import { ExternalLink, MessageCircleQuestion, TriangleAlert, X } from 'lucide-react';
+import { ExternalLink, MessageCircleQuestion, ShieldCheck, TriangleAlert, X } from 'lucide-react';
 import type { MCPQuestion, MCPQuestionResponse } from 'librechat-data-provider';
 import type { Draft } from './form';
 import { buildResponses, formatTimeLeft, initialDraft, isComplete, readFields } from './form';
@@ -16,6 +16,36 @@ const MESSAGE_ELEMENTS = ['p', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li', 
 
 const hostOf = (address: string): string =>
   URL.canParse(address) ? new URL(address).host : address;
+
+/**
+ * The gateway's link to a call that waits for the person's approval (the server's
+ * APPROVAL_KEY_PREFIX). The card says what to do in our words, not the gateway's: those are for
+ * the model. The yes is given on the Approvals page, never here.
+ */
+const isApproval = (question: MCPQuestion): boolean => {
+  const requests = Object.entries(question.requests);
+  return (
+    requests.length > 0 &&
+    requests.every(([key, request]) => key.startsWith('approval:') && request.mode === 'url')
+  );
+};
+
+function OpenLink({ url, label }: { url: string; label: string }) {
+  const localize = useLocalize();
+  return (
+    <div className="space-y-2">
+      <p className="text-text-secondary text-xs wrap-anywhere">
+        {localize('com_ui_mcp_question_opens', { 0: hostOf(url) })}
+      </p>
+      <Button asChild variant="outline" size="sm">
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          {label}
+          <ExternalLink className="size-4" aria-hidden />
+        </a>
+      </Button>
+    </div>
+  );
+}
 
 function Message({ text }: { text: string }) {
   return (
@@ -44,7 +74,18 @@ function Card({
   const [draft, setDraft] = useState(() => initialDraft(question));
   const [tried, setTried] = useState(false);
   const requests = Object.entries(question.requests);
+  const approval = isApproval(question);
   const hasForm = requests.some(([, request]) => request.mode === 'form');
+  const Icon = approval ? ShieldCheck : MessageCircleQuestion;
+  let acceptLabel:
+    | 'com_ui_mcp_approval_continue'
+    | 'com_ui_mcp_question_send'
+    | 'com_ui_mcp_question_done' = hasForm
+    ? 'com_ui_mcp_question_send'
+    : 'com_ui_mcp_question_done';
+  if (approval) {
+    acceptLabel = 'com_ui_mcp_approval_continue';
+  }
   const locked = answer.isLoading || timeLeft === 0;
 
   const setValue = (key: string, name: string, value: Draft) =>
@@ -85,12 +126,14 @@ function Card({
     >
       <div className="popover border-border-light bg-surface-secondary rounded-theme-popover flex max-h-[60vh] flex-col border shadow-lg">
         <div className="border-border-light flex shrink-0 items-center gap-2 border-b px-3 py-2">
-          <MessageCircleQuestion className="text-text-secondary size-4 shrink-0" aria-hidden />
+          <Icon className="text-text-secondary size-4 shrink-0" aria-hidden />
           <p
             id={`mcp-question-${question.id}`}
             className="text-text-primary min-w-0 flex-1 text-sm font-medium wrap-anywhere"
           >
-            {localize('com_ui_mcp_question_title', { 0: question.toolName })}
+            {localize(approval ? 'com_ui_mcp_approval_title' : 'com_ui_mcp_question_title', {
+              0: question.toolName,
+            })}
           </p>
           {/* Not announced: a screen reader would read every second of it. */}
           <span className="text-text-secondary text-xs tabular-nums" aria-hidden dir="ltr">
@@ -107,36 +150,39 @@ function Card({
           </Button>
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-          {requests.map(([key, request]) => (
-            <section key={key} className="space-y-3">
-              <Message text={request.message} />
-              {request.mode === 'url' ? (
-                <div className="space-y-2">
-                  <p className="text-text-secondary text-xs wrap-anywhere">
-                    {localize('com_ui_mcp_question_opens', { 0: hostOf(request.url) })}
-                  </p>
-                  <Button asChild variant="outline" size="sm">
-                    <a href={request.url} target="_blank" rel="noopener noreferrer">
-                      {localize('com_ui_mcp_question_open')}
-                      <ExternalLink className="size-4" aria-hidden />
-                    </a>
-                  </Button>
-                </div>
-              ) : (
-                readFields(request).map((view) => (
-                  <Field
-                    key={view.name}
-                    view={view}
-                    value={draft[key][view.name]}
-                    disabled={locked}
-                    showError={tried}
-                    onChange={(value) => setValue(key, view.name, value)}
-                    onEnter={() => send('accept')}
-                  />
-                ))
-              )}
-            </section>
-          ))}
+          {approval &&
+            requests.map(([key, request]) => (
+              <section key={key} className="space-y-3">
+                <p className="text-text-primary text-sm">{localize('com_ui_mcp_approval_body')}</p>
+                {request.mode === 'url' && (
+                  <OpenLink url={request.url} label={localize('com_ui_mcp_approval_open')} />
+                )}
+                <p className="text-text-secondary text-xs">
+                  {localize('com_ui_mcp_approval_other')}
+                </p>
+              </section>
+            ))}
+          {!approval &&
+            requests.map(([key, request]) => (
+              <section key={key} className="space-y-3">
+                <Message text={request.message} />
+                {request.mode === 'url' ? (
+                  <OpenLink url={request.url} label={localize('com_ui_mcp_question_open')} />
+                ) : (
+                  readFields(request).map((view) => (
+                    <Field
+                      key={view.name}
+                      view={view}
+                      value={draft[key][view.name]}
+                      disabled={locked}
+                      showError={tried}
+                      onChange={(value) => setValue(key, view.name, value)}
+                      onEnter={() => send('accept')}
+                    />
+                  ))
+                )}
+              </section>
+            ))}
         </div>
         <div className="border-border-light flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-3 py-2">
           {answer.isError && (
@@ -146,10 +192,10 @@ function Card({
             </p>
           )}
           <Button variant="outline" size="sm" disabled={locked} onClick={() => send('decline')}>
-            {localize('com_ui_mcp_question_decline')}
+            {localize(approval ? 'com_ui_mcp_approval_not_now' : 'com_ui_mcp_question_decline')}
           </Button>
           <Button variant="submit" size="sm" disabled={locked} onClick={() => send('accept')}>
-            {localize(hasForm ? 'com_ui_mcp_question_send' : 'com_ui_mcp_question_done')}
+            {localize(acceptLabel)}
           </Button>
         </div>
       </div>

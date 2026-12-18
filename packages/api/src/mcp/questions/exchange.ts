@@ -128,19 +128,20 @@ export function createMCPQuestionAsker({
   return (question) => getQuestions().ask({ ...question, userId, conversationId, signal });
 }
 
+/** The key prefix of the gateway's link to one waiting approval. The card reads it too. */
+export const APPROVAL_KEY_PREFIX = 'approval:';
+
 /**
- * The questions in a tool result, or null. An operator's approval is not one: the person in the
- * chat cannot give it, so waiting here would only hold the answer back. Its text tells the model.
+ * The questions in a tool result, or null. A waiting approval is one too: a link to the person's
+ * own Approvals page, where they can decide a call of their own key. The yes is given on that
+ * page and never in the chat, because an answer is never an approval. `approval` marks it; any
+ * other shape of a waiting approval stays the text it is.
  */
 function readQuestions(
   result: MCPQuestionResult,
-): { requests: Record<string, MCPQuestionRequest>; state?: string } | null {
+): { requests: Record<string, MCPQuestionRequest>; state?: string; approval: boolean } | null {
   const raw = result._meta?.[INPUT_REQUIRED];
   if (raw == null) {
-    return null;
-  }
-  const structured = result.structuredContent as { status?: unknown } | null | undefined;
-  if (structured?.status === 'approval_pending') {
     return null;
   }
   const parsed = inputRequired.safeParse(raw);
@@ -151,8 +152,21 @@ function readQuestions(
   const requests = Object.fromEntries(
     Object.entries(parsed.data.inputRequests).map(([key, { params }]) => [key, params]),
   );
-  return { requests, state: parsed.data.requestState };
+  const structured = result.structuredContent as { status?: unknown } | null | undefined;
+  if (structured?.status !== 'approval_pending') {
+    return { requests, state: parsed.data.requestState, approval: false };
+  }
+  const isLink = Object.entries(requests).every(
+    ([key, request]) => key.startsWith(APPROVAL_KEY_PREFIX) && request.mode === 'url',
+  );
+  return isLink ? { requests, approval: true } : null;
 }
+
+/** What the model is told when the chat stops waiting for an approval. The approval stays open. */
+const APPROVAL_NOT_NOW =
+  'The person closed the approval card, so the call was not made. The approval still waits on their Approvals page. Tell the person. Call the tool again with the same arguments only when the person asks for it.';
+const APPROVAL_LATE =
+  'The person did not approve the call in time, so the chat stopped waiting and the call was not made. The approval still waits on their Approvals page. Tell the person to approve it there and then to ask you to run the call again. Call the tool again with the same arguments only when the person asks for it.';
 
 /** The result the model gets when the call ends at the question. */
 function ended<T extends MCPQuestionResult>(result: T, text: string): T {
@@ -201,7 +215,9 @@ export async function callWithQuestions<T extends MCPQuestionResult>({
     if (round === MCP_QUESTION_ROUNDS) {
       return ended(
         result,
-        `The tool asked the person more than ${MCP_QUESTION_ROUNDS} questions in one call, so the call was stopped. Tell the person.`,
+        asked.approval
+          ? APPROVAL_LATE
+          : `The tool asked the person more than ${MCP_QUESTION_ROUNDS} questions in one call, so the call was stopped. Tell the person.`,
       );
     }
     const askedAt = Date.now();
@@ -214,8 +230,19 @@ export async function callWithQuestions<T extends MCPQuestionResult>({
     if (!responses) {
       return ended(
         result,
-        'The tool asked the person a question, and the person did not answer in time. The tool did nothing. Tell the person, and call the tool again only when they want it. Do not answer for them.',
+        asked.approval
+          ? APPROVAL_LATE
+          : 'The tool asked the person a question, and the person did not answer in time. The tool did nothing. Tell the person, and call the tool again only when they want it. Do not answer for them.',
       );
+    }
+    /** "Continue" on the approval card: the plain call is the retry. Still waiting = the card
+     *  again; approved = the call runs; rejected = the gateway's refusal reaches the model. */
+    if (asked.approval) {
+      if (Object.values(responses).some(({ action }) => action !== 'accept')) {
+        return ended(result, APPROVAL_NOT_NOW);
+      }
+      meta = support;
+      continue;
     }
     if (asked.state !== undefined) {
       meta = { ...support, [INPUT_RESPONSES]: responses, [REQUEST_STATE]: asked.state };

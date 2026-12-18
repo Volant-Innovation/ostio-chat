@@ -140,6 +140,50 @@ describe('MCPQuestionPanel', () => {
     expect(answerSpy.mock.calls[0][0].responses).toEqual({ page: { action: 'accept' } });
   });
 
+  describe('a call that waits for the approval of the person', () => {
+    const approval: MCPQuestion = {
+      ...form({}),
+      toolName: 'virolane__delete_annotation',
+      requests: {
+        'approval:a1': {
+          mode: 'url',
+          message: 'This call needs an approval before it runs. Approval a1 is waiting.',
+          url: 'https://console.test/approvals?id=a1',
+        },
+      },
+    };
+
+    it('names the tool, links to the Approvals page, and names the other way out', () => {
+      show(approval);
+      expect(
+        screen.getByText('com_ui_mcp_approval_title virolane__delete_annotation'),
+      ).toBeInTheDocument();
+      const open = screen.getByRole('link', { name: 'com_ui_mcp_approval_open' });
+      expect(open).toHaveAttribute('href', 'https://console.test/approvals?id=a1');
+      expect(open).toHaveAttribute('target', '_blank');
+      expect(screen.getByText('com_ui_mcp_question_opens console.test')).toBeInTheDocument();
+      expect(screen.getByText('com_ui_mcp_approval_body')).toBeInTheDocument();
+      expect(screen.getByText('com_ui_mcp_approval_other')).toBeInTheDocument();
+      // The gateway's words are for the model; the card has no approve button.
+      expect(screen.queryByText(/Approval a1 is waiting/)).toBeNull();
+      expect(screen.queryByRole('button', { name: /approve/i })).toBeNull();
+    });
+
+    it('sends Continue and Not now as an accept and a decline, with no values', async () => {
+      for (const [button, action] of [
+        ['com_ui_mcp_approval_continue', 'accept'],
+        ['com_ui_mcp_approval_not_now', 'decline'],
+      ]) {
+        answerSpy.mockClear();
+        const { unmount } = show(approval);
+        press(button);
+        await waitFor(() => expect(answerSpy).toHaveBeenCalled());
+        expect(answerSpy.mock.calls[0][0].responses).toEqual({ 'approval:a1': { action } });
+        unmount();
+      }
+    });
+  });
+
   it('declines and cancels with no values, also from an incomplete form', async () => {
     for (const [button, action] of [
       ['com_ui_mcp_question_decline', 'decline'],

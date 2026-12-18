@@ -111,11 +111,67 @@ describe('callWithQuestions', () => {
     expect(waits).toEqual([300_000, 180_000, 60_000]);
   });
 
-  it('does not wait for an operator: an approval stays the text it is', async () => {
-    const parked = { ...asking({ q: LINK }), structuredContent: { status: 'approval_pending' } };
-    const { ask, result } = await run([parked]);
-    expect(ask).not.toHaveBeenCalled();
-    expect(result).toBe(parked);
+  describe('a call that waits for an approval', () => {
+    const APPROVAL = {
+      method: 'elicitation/create',
+      params: {
+        mode: 'url',
+        message: 'This call needs an approval before it runs.',
+        url: 'https://console.test/approvals?id=a1',
+      },
+    };
+    const parked: MCPQuestionResult = {
+      ...asking({ 'approval:a1': APPROVAL }),
+      structuredContent: { status: 'approval_pending', approvalId: 'a1' },
+    };
+    const CONTINUE: MCPQuestionResponses = { 'approval:a1': { action: 'accept' } };
+
+    it('shows the link to the Approvals page, and sends the plain call again on Continue', async () => {
+      const { call, ask, result } = await run([parked, DONE], CONTINUE);
+      expect(ask).toHaveBeenCalledWith({
+        toolName: 'mail__send',
+        requests: { 'approval:a1': APPROVAL.params },
+        waitMs: MCP_QUESTION_WAIT_MS,
+      });
+      expect(call.mock.calls.map(([meta]) => meta)).toEqual([SUPPORT, SUPPORT]);
+      expect(result).toBe(DONE);
+    });
+
+    it('shows the card again while the call still waits', async () => {
+      const { call, ask, result } = await run([parked, parked, DONE], CONTINUE);
+      expect(ask).toHaveBeenCalledTimes(2);
+      expect(call).toHaveBeenCalledTimes(3);
+      expect(result).toBe(DONE);
+    });
+
+    it('tells the model when the person closes the card, and keeps the approval open', async () => {
+      const { call, result } = await run([parked], { 'approval:a1': { action: 'decline' } });
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(result.content)).toMatch(/closed the approval card/);
+      expect(JSON.stringify(result.content)).toMatch(/still waits on their Approvals page/);
+      expect(result.isError).toBe(true);
+    });
+
+    it('tells the model to wait for the person when the time is over', async () => {
+      const { call, result } = await run([parked], null);
+      expect(call).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(result.content)).toMatch(/did not approve the call in time/);
+      expect(JSON.stringify(result.content)).toMatch(/only when the person asks for it/);
+      expect(result._meta).toEqual({ kept: 1 });
+    });
+
+    it('stops after the last round with the same words', async () => {
+      const { ask, result } = await run([parked], CONTINUE);
+      expect(ask).toHaveBeenCalledTimes(MCP_QUESTION_ROUNDS);
+      expect(JSON.stringify(result.content)).toMatch(/did not approve the call in time/);
+    });
+
+    it('shows no card for a waiting approval in another shape: its text tells the model', async () => {
+      const other = { ...asking({ q: LINK }), structuredContent: { status: 'approval_pending' } };
+      const { ask, result } = await run([other]);
+      expect(ask).not.toHaveBeenCalled();
+      expect(result).toBe(other);
+    });
   });
 
   it('shows no question it cannot read, and no link that is not a web address', async () => {
