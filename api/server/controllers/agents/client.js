@@ -2657,6 +2657,9 @@ class AgentClient extends BaseClient {
       if (Array.isArray(message.quotes) && message.quotes.length > 0) {
         prependQuotes(memoryFormattedMessage, message.quotes);
       }
+      if (message.forwardedFilesNote) {
+        prependFileContext(memoryFormattedMessage, message.forwardedFilesNote);
+      }
       const turnFiles = this.message_file_map?.[message.messageId] ?? message.files;
       applyAttachmentOnlyText(memoryFormattedMessage, turnFiles);
       return memoryFormattedMessage;
@@ -2687,6 +2690,16 @@ class AgentClient extends BaseClient {
          * were already added and inspected from `this.options.attachments`. */
         hasFileContext = true;
         prependFileContext(formattedMessage, message.fileContext);
+      }
+
+      /**
+       * `UPLOADS_FORWARD_URL`: the gateway's id of each upload the model is not shown as an
+       * image, so it can hand the file to a tool. Short and identical in the memory copy,
+       * which keeps the canonical count; set by `processAttachments` on every turn that
+       * gives the files to the model.
+       */
+      if (message.forwardedFilesNote) {
+        prependFileContext(formattedMessage, message.forwardedFilesNote);
       }
 
       /**

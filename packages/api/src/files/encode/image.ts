@@ -22,6 +22,7 @@ import { validateImage } from '~/files/validation';
 import { sniffImageMimeType } from '~/files/mime';
 import { runGuardedEncode } from './memoryGuard';
 import { logAxiosError } from '~/utils/axios';
+import { forwardedFileId } from '../forward';
 
 type ImageEncodingFile = Pick<
   IMongoFile,
@@ -257,9 +258,11 @@ export async function encodeAndFormatImages(
     const url = isURL ? imageContent : `data:${mediaType};base64,${imageContent}`;
     if (mode === VisionModes.agents) {
       if (file.file_id && showsUploadFileIds()) {
+        /* The gateway's copy when one is live (`UPLOADS_FORWARD_URL`): a tool behind it
+         * reads that id. Otherwise LibreChat's own id, as before. */
         result.image_urls.push({
           type: ContentTypes.TEXT,
-          text: `${UPLOAD_FILE_ID_LABEL} ${file.file_id}`,
+          text: `${UPLOAD_FILE_ID_LABEL} ${forwardedFileId(file) ?? file.file_id}`,
         });
       }
       result.image_urls.push({ type: ContentTypes.IMAGE_URL, image_url: { url, detail } });

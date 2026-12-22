@@ -3008,6 +3008,46 @@ describe('File Methods', () => {
     });
   });
 
+  describe('recordFileForwardedCopy', () => {
+    it("records the gateway's copy and keeps the rest of the metadata and the record's expiry", async () => {
+      const fileId = uuidv4();
+      // Created with its short upload TTL: the copy must not make the record permanent.
+      await runAsSystem(() =>
+        fileMethods.createFile({
+          file_id: fileId,
+          user: new mongoose.Types.ObjectId(),
+          filename: 'photo.png',
+          filepath: `/images/${fileId}.png`,
+          source: 'local',
+          type: 'image/png',
+          bytes: 100,
+          context: FileContext.message_attachment,
+          metadata: { destinationChosen: true },
+        }),
+      );
+      const before = (await runAsSystem(() =>
+        File.findOne({ file_id: fileId }).lean(),
+      )) as unknown as IMongoFile;
+      const expiresAt = before.expiresAt as Date;
+      expect(expiresAt).toBeInstanceOf(Date);
+      const copy = {
+        fileId: 'file_abcdefghijklmnopqrstuvwx',
+        expiresAt: new Date('2026-12-29T12:00:00Z'),
+      };
+
+      await runAsSystem(() =>
+        fileMethods.recordFileForwardedCopy({ file_id: fileId, forwarded: copy }),
+      );
+
+      const stored = (await runAsSystem(() =>
+        File.findOne({ file_id: fileId }).lean(),
+      )) as unknown as IMongoFile;
+      expect(stored.metadata?.forwarded).toEqual(copy);
+      expect(stored.metadata?.destinationChosen).toBe(true);
+      expect(stored.expiresAt?.getTime()).toBe(expiresAt.getTime());
+    });
+  });
+
   describe('updateFileCodeEnvRef', () => {
     const makeRefFile = (fileId: string, ownerId: mongoose.Types.ObjectId) =>
       runAsSystem(() =>

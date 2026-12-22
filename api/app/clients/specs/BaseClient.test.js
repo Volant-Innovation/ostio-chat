@@ -4116,6 +4116,101 @@ describe('BaseClient', () => {
     });
   });
 
+  describe('processAttachments with UPLOADS_FORWARD_URL', () => {
+    const saved = {
+      url: process.env.UPLOADS_FORWARD_URL,
+      key: process.env.UPLOADS_FORWARD_KEY,
+      ids: process.env.SHOW_UPLOAD_FILE_IDS,
+    };
+    const live = {
+      fileId: 'file_abcdefghijklmnopqrstuvwx',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    };
+    const sheet = {
+      user: 'user1',
+      file_id: 'sheet-1',
+      filename: 'sales.xlsx',
+      filepath: '/uploads/sales.xlsx',
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      bytes: 100,
+      source: 'local',
+      llmDeliveryPath: 'text',
+      metadata: { forwarded: live },
+    };
+    const photo = {
+      user: 'user1',
+      file_id: 'photo-1',
+      filename: 'beach.png',
+      filepath: '/images/beach.png',
+      type: 'image/png',
+      bytes: 100,
+      source: 'local',
+      metadata: { forwarded: { ...live, fileId: 'file_bcdefghijklmnopqrstuvwxy' } },
+    };
+
+    beforeEach(() => {
+      TestClient.options = {
+        endpoint: EModelEndpoint.openAI,
+        req: { user: { id: 'user1', email: 'anna@example.com' } },
+      };
+      TestClient.addImageURLs = jest.fn(async (_message, files) => files);
+      TestClient.addDocuments = jest.fn(async (_message, files) => files);
+      process.env.UPLOADS_FORWARD_URL = 'http://gateway:8081/v1/tool-files';
+      process.env.UPLOADS_FORWARD_KEY = 'sk-shared';
+      process.env.SHOW_UPLOAD_FILE_IDS = 'true';
+    });
+    afterEach(() => {
+      for (const [name, value] of [
+        ['UPLOADS_FORWARD_URL', saved.url],
+        ['UPLOADS_FORWARD_KEY', saved.key],
+        ['SHOW_UPLOAD_FILE_IDS', saved.ids],
+      ]) {
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+    });
+
+    test("names a forwarded upload that is not shown as an image by the gateway's id", async () => {
+      const message = {};
+      await TestClient.processAttachments(message, [sheet, photo]);
+      // The image's id comes before the image itself, so the note names the sheet only.
+      expect(message.forwardedFilesNote).toBe(
+        `Uploaded file "sales.xlsx", file_id: ${live.fileId}`,
+      );
+    });
+
+    test('sends only a file the model is given, never one kept for tools alone', async () => {
+      const { logger } = require('@librechat/data-schemas');
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      const fetchSpy = jest.spyOn(global, 'fetch').mockRejectedValue(new Error('unreachable'));
+      const toolsOnly = { ...sheet, file_id: 'tools-only', llmDeliveryPath: 'none', metadata: {} };
+      const forPrompt = { ...sheet, file_id: 'for-prompt', text: 'a,b,c', metadata: {} };
+      try {
+        await TestClient.processAttachments({}, [toolsOnly]);
+        // Never tried: no send, so nothing to report.
+        expect(warn.mock.calls.flat().join(' ')).not.toContain('[uploads-forward]');
+
+        await TestClient.processAttachments({}, [forPrompt]);
+        // Tried, and the failure leaves the file as it was.
+        expect(warn.mock.calls.flat().join(' ')).toContain('file for-prompt was not sent');
+        expect(forPrompt.metadata.forwarded).toBeUndefined();
+      } finally {
+        warn.mockRestore();
+        fetchSpy.mockRestore();
+      }
+    });
+
+    test('adds no note without SHOW_UPLOAD_FILE_IDS, and removes an old one', async () => {
+      delete process.env.SHOW_UPLOAD_FILE_IDS;
+      const message = { forwardedFilesNote: 'stale' };
+      await TestClient.processAttachments(message, [sheet]);
+      expect(message.forwardedFilesNote).toBeUndefined();
+    });
+  });
+
   describe('processAttachments llmDeliveryPath handling', () => {
     beforeEach(() => {
       TestClient.options = {

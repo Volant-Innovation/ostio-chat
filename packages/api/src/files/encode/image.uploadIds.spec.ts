@@ -59,6 +59,25 @@ describe('SHOW_UPLOAD_FILE_IDS', () => {
     ]);
   });
 
+  it("names the gateway's copy in place of the file id while the copy is live", async () => {
+    process.env.SHOW_UPLOAD_FILE_IDS = 'true';
+    const forwarded = {
+      fileId: 'file_abcdefghijklmnopqrstuvwx',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    };
+    const result = await encodeAndFormatImages(
+      makeReq(),
+      [{ ...file, metadata: { forwarded } }],
+      { provider: 'ostio' },
+      deps,
+      VisionModes.agents,
+    );
+    expect(result.image_urls[0]).toEqual({
+      type: 'text',
+      text: `${UPLOAD_FILE_ID_LABEL} file_abcdefghijklmnopqrstuvwx`,
+    });
+  });
+
   it('adds nothing outside agents mode', async () => {
     process.env.SHOW_UPLOAD_FILE_IDS = 'true';
     expect((await encode()).image_urls).toEqual([image]);

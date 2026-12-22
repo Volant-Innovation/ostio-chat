@@ -4,6 +4,7 @@ import { EToolResources, FileContext, FileSources, getCodeEnvRefs } from 'librec
 import type {
   TFile,
   CodeEnvRef,
+  TFileForwardedCopy,
   TFileWorkspaceImport,
   TFileWorkspaceImports,
 } from 'librechat-data-provider';
@@ -471,6 +472,10 @@ export function createFileMethods(mongoose: typeof import('mongoose')): {
     routeKey: string;
     ref: CodeEnvRef;
     legacyRef?: CodeEnvRef;
+  }) => Promise<IMongoFile | null>;
+  recordFileForwardedCopy: (data: {
+    file_id: string;
+    forwarded: TFileForwardedCopy;
   }) => Promise<IMongoFile | null>;
   clearFileCodeEnvRefs: (data: ClearFileCodeEnvRefsParams) => Promise<boolean>;
   clearFileEmbeddings: (data: ClearFileEmbeddingsParams) => Promise<boolean>;
@@ -1384,6 +1389,26 @@ export function createFileMethods(mongoose: typeof import('mongoose')): {
     ).lean<IMongoFile>();
   }
 
+  /**
+   * Records the copy a gateway keeps for the user's tools, without rewriting the rest of
+   * `metadata` and without touching the record's own expiry: the copy says nothing about
+   * how long the upload itself is kept.
+   *
+   * @param data - The file and the copy's id and end
+   * @returns A promise that resolves to the updated file document, or null when absent
+   */
+  async function recordFileForwardedCopy(data: {
+    file_id: string;
+    forwarded: TFileForwardedCopy;
+  }): Promise<IMongoFile | null> {
+    const File = mongoose.models.File as Model<IMongoFile>;
+    return File.findOneAndUpdate(
+      { file_id: data.file_id },
+      { $set: { 'metadata.forwarded': data.forwarded } },
+      { new: true, timestamps: false },
+    ).lean<IMongoFile>();
+  }
+
   /** Confirms targeted routes are absent after reconciling deleted snapshots. */
   async function clearFileCodeEnvRefs(data: ClearFileCodeEnvRefsParams): Promise<boolean> {
     const File = mongoose.models.File as Model<IMongoFile>;
@@ -2033,6 +2058,7 @@ export function createFileMethods(mongoose: typeof import('mongoose')): {
     createFile,
     updateFile,
     updateFileCodeEnvRef,
+    recordFileForwardedCopy,
     clearFileCodeEnvRefs,
     addFileEmbeddedEntity,
     recordFileWorkspaceImport,

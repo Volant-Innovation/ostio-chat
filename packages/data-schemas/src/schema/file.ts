@@ -1,6 +1,10 @@
 import mongoose, { Schema } from 'mongoose';
 import { FileContext, FileSources } from 'librechat-data-provider';
-import type { RunFileProvenance, CodeOutputProvenance } from 'librechat-data-provider';
+import type {
+  RunFileProvenance,
+  CodeOutputProvenance,
+  TFileForwardedCopy,
+} from 'librechat-data-provider';
 import type { IMongoFile } from '~/types';
 import { codeEnvRefMapSchema, codeEnvRefSchema } from './codeEnvRef';
 
@@ -23,6 +27,15 @@ const codeOutputProvenanceSchema = new Schema<CodeOutputProvenance>(
   {
     messageId: { type: String, required: true },
     sha256: { type: String, required: true, match: /^[a-f0-9]{64}$/ },
+  },
+  { _id: false },
+);
+
+/** The copy a gateway keeps for the user's tools (`UPLOADS_FORWARD_URL`). */
+const forwardedCopySchema = new Schema<TFileForwardedCopy>(
+  {
+    fileId: { type: String, required: true },
+    expiresAt: { type: Date, required: true },
   },
   { _id: false },
 );
@@ -219,6 +232,12 @@ const file: Schema<IMongoFile> = new Schema(
        *  `codeEnvRefs`. */
       workspaceImports: {
         type: Schema.Types.Mixed,
+        default: undefined,
+      },
+      /** The copy a gateway keeps for the user's tools; written only through
+       *  `recordFileForwardedCopy`, so no other metadata write can drop it or keep it. */
+      forwarded: {
+        type: forwardedCopySchema,
         default: undefined,
       },
     },

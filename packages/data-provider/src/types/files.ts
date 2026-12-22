@@ -253,6 +253,8 @@ export type TFile = {
     routingMimeType?: string;
     /** Copies already placed in attached workspaces; see `TFileWorkspaceImports`. */
     workspaceImports?: TFileWorkspaceImports;
+    /** The copy `UPLOADS_FORWARD_URL` keeps for the user's tools: its id there, and when it ends. */
+    forwarded?: TFileForwardedCopy;
   };
   llmDeliveryPath?: 'provider' | 'text' | 'none';
   createdAt?: string | Date;
@@ -275,6 +277,16 @@ export interface TFileWorkspaceImport {
 export interface TFileWorkspaceImports {
   digest?: { source: string; sha256: string; bytes: number };
   targets?: Record<string, TFileWorkspaceImport>;
+}
+
+/**
+ * A copy of an upload that a gateway keeps for the user's tools (`UPLOADS_FORWARD_URL`).
+ * The model names the upload by `fileId`, and a tool behind the gateway reads that copy.
+ * The copy ends at `expiresAt`; a later turn then sends the upload again.
+ */
+export interface TFileForwardedCopy {
+  fileId: string;
+  expiresAt: string | Date;
 }
 
 export type TFileUpload = TFile & {

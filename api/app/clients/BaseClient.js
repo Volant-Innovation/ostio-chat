@@ -43,6 +43,10 @@ const {
   skillMessageFields,
   isTemporaryTurn,
   loadHistoryRows,
+  uploadsForwardUrl,
+  forwardAttachments,
+  forwardedFilesNote,
+  showsUploadFileIds,
 } = require('@librechat/api');
 const {
   Constants,
@@ -1824,6 +1828,22 @@ class BaseClient {
     const isBedrock = provider === EModelEndpoint.bedrock;
     const deliveryRouting = this.options.agent?.deliveryRouting;
 
+    /* `UPLOADS_FORWARD_URL`: the user's uploads with no live copy at the gateway are sent
+     * there first, so the ids the model reads below are the gateway's. Only a file that
+     * contributes to the prompt is sent: the same set the content check before this call
+     * inspects, so a file the model is not given never leaves for a tool either. A failed
+     * send leaves the upload as it was. */
+    if (uploadsForwardUrl()) {
+      await forwardAttachments(
+        this.options.req,
+        attachments.filter((file) => isModelBoundAttachmentFile(file)),
+        {
+          getStrategyFunctions,
+          recordFileForwardedCopy: db.recordFileForwardedCopy,
+        },
+      );
+    }
+
     /* The stored path records what upload time inferred from the endpoint it saw, and this
      * turn may be running somewhere else: audio stored as `provider` under Google reaches
      * an encoder that emits nothing for OpenAI, delivering neither media nor text. An
@@ -1892,6 +1912,19 @@ class BaseClient {
     ]);
 
     allFiles.push(...imageFiles);
+
+    /* The forwarded uploads the model is not shown as an image get their ids as text; an
+     * image's id comes before the image itself (`SHOW_UPLOAD_FILE_IDS`). */
+    const filesNote = showsUploadFileIds()
+      ? forwardedFilesNote(
+          attachments.filter((file) => !categorizedAttachments.images.includes(file)),
+        )
+      : null;
+    if (filesNote) {
+      message.forwardedFilesNote = filesNote;
+    } else {
+      delete message.forwardedFilesNote;
+    }
 
     const seenFileIds = new Set();
     const uniqueFiles = [];

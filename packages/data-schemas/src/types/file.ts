@@ -5,6 +5,7 @@ import type {
   FileContext,
   RunFileProvenance,
   TFile,
+  TFileForwardedCopy,
   TFileWorkspaceImports,
 } from 'librechat-data-provider';
 
@@ -255,6 +256,8 @@ export interface IMongoFile extends Omit<Document, 'model'> {
     routingMimeType?: string;
     /** Copies placed in attached workspaces. */
     workspaceImports?: TFileWorkspaceImports;
+    /** The copy `UPLOADS_FORWARD_URL` keeps for the user's tools; written only through `recordFileForwardedCopy`. */
+    forwarded?: TFileForwardedCopy;
   };
   /** Upload-time inference, not a durable contract. See the schema field for why. */
   llmDeliveryPath?: string;
