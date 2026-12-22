@@ -2298,6 +2298,101 @@ describe('initializeAgent — stable and dynamic instruction fields', () => {
   });
 });
 
+describe('initializeAgent — AGENT_DATE_LINE', () => {
+  const initialize = async (mocks: ReturnType<typeof createMocks>) => {
+    const { agent, req, res, loadTools, db } = mocks;
+    return initializeAgent(
+      {
+        req,
+        res,
+        agent,
+        loadTools,
+        endpointOption: { endpoint: EModelEndpoint.agents },
+        allowedProviders: new Set([Providers.OPENAI]),
+        isInitialAgent: true,
+      },
+      db,
+    );
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.AGENT_DATE_LINE = 'Current date and time: {{current_datetime}}';
+  });
+
+  afterEach(() => {
+    delete process.env.AGENT_DATE_LINE;
+  });
+
+  it('gives an agent with no instructions the date line, in the time zone of the request', async () => {
+    const mocks = createMocks();
+    mocks.req.turnStartedAt = new Date('2026-12-22T21:10:05.000Z').getTime();
+    mocks.req.body = { timezone: 'Asia/Tehran' };
+
+    const result = await initialize(mocks);
+
+    expect(result.instructions).toBeFalsy();
+    expect(result.additional_instructions).toBe(
+      'Current date and time: 2026-12-23 00:40:05 +03:30 (Wednesday)',
+    );
+  });
+
+  it('keeps stable instructions where they are and puts the line after the existing tail', async () => {
+    const mocks = createMocks();
+    mocks.agent.instructions = 'You are a careful assistant.';
+    mocks.agent.additional_instructions = 'Existing dynamic';
+    mocks.req.turnStartedAt = new Date('2026-12-22T06:20:00.000Z').getTime();
+    mocks.req.body = { timezone: 'UTC' };
+
+    const result = await initialize(mocks);
+
+    expect(result.instructions).toBe('You are a careful assistant.');
+    expect(result.additional_instructions).toBe(
+      'Existing dynamic\n\nCurrent date and time: 2026-12-22 06:20:00 +00:00 (Tuesday)',
+    );
+  });
+
+  it('adds the line once when the agent is initialized again', async () => {
+    const mocks = createMocks();
+    mocks.req.turnStartedAt = new Date('2026-12-22T06:20:00.000Z').getTime();
+    mocks.req.body = { timezone: 'UTC' };
+
+    await initialize(mocks);
+    const result = await initialize(mocks);
+
+    expect(result.additional_instructions).toBe(
+      'Current date and time: 2026-12-22 06:20:00 +00:00 (Tuesday)',
+    );
+  });
+
+  it('does not fill the person name: the switch carries the date only', async () => {
+    process.env.AGENT_DATE_LINE = 'Date: {{current_date}}. Person: {{current_user}}.';
+    const mocks = createMocks();
+    mocks.req.user = { id: 'user-1', name: 'Test User' } as never;
+    mocks.req.turnStartedAt = new Date('2026-12-22T06:20:00.000Z').getTime();
+    mocks.req.body = { timezone: 'UTC' };
+
+    const result = await initialize(mocks);
+
+    expect(result.additional_instructions).toBe(
+      'Date: 2026-12-22 (Tuesday). Person: {{current_user}}.',
+    );
+  });
+
+  it.each([undefined, '', '   '])('adds nothing when the switch is %p', async (value) => {
+    if (value === undefined) {
+      delete process.env.AGENT_DATE_LINE;
+    } else {
+      process.env.AGENT_DATE_LINE = value;
+    }
+    const mocks = createMocks();
+
+    const result = await initialize(mocks);
+
+    expect(result.additional_instructions).toBeUndefined();
+  });
+});
+
 describe('initializeAgent — attachment scoping', () => {
   beforeEach(() => {
     jest.clearAllMocks();

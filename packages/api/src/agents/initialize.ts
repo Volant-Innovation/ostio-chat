@@ -153,6 +153,7 @@ import { allowsFileResource } from '~/files/consumers';
 import { applyDeferredToolLoading } from './deferral';
 import { applyTurnDelivery } from './files/delivery';
 import { generateArtifactsPrompt } from '~/prompts';
+import { resolveAgentDateLine } from './dateLine';
 import { getAgentInferencePolicy } from './input';
 import { getProviderConfig } from '~/endpoints';
 import { primeResources } from './resources';
@@ -2655,6 +2656,15 @@ export async function initializeAgent(
     } else {
       agent.instructions = resolvedInstructions;
     }
+  }
+
+  /** `AGENT_DATE_LINE`: today's date for every agent, in the dynamic tail (see `./dateLine`). */
+  const dateLine = resolveAgentDateLine({
+    now: runtime.turnStartedAt,
+    timezone: runtime.requestBody.timezone,
+  });
+  if (dateLine !== '' && !agent.additional_instructions?.includes(dateLine)) {
+    appendAdditionalInstructions(agent, dateLine);
   }
 
   const repositoryInstructionBlock = repositoryInstructionSource
